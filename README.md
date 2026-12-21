@@ -6,6 +6,12 @@ Altitude Run is a rocket landing challenge for one player at a time. Every extra
 
 [**Play Altitude Run**](https://anki0476.github.io/spaces-the-limit/?booth) · [All four missions](https://anki0476.github.io/spaces-the-limit/) · [Spectator screen](https://anki0476.github.io/spaces-the-limit/?spectator)
 
+[![ORBIT racing NOVA’s cyan blueprint above Earth in Altitude Run](spaces-the-limit/docs/showcase/ghost-race.jpg)](https://youtu.be/3i3JWXomxiU)
+
+[Watch the 2 min 24 s demo](https://youtu.be/3i3JWXomxiU) · [Read the development case study](spaces-the-limit/AI_SHOWCASE.md)
+
+NOVA and ORBIT fly with scripted inputs in the demo. The ghost replays the previous pilot’s inputs. Fly higher and land safely to take the lead.
+
 On desktop, open the spectator screen in a separate window in the same browser profile. Keep the game window focused. Each computer keeps its own leaderboard.
 
 ## Play offline
