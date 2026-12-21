@@ -4,6 +4,13 @@ const {createHorizon,stepHorizon,retryRescue,landingCue,deadline,RESCUE_LIMIT,ES
 // Serializable for browser checks. Decide at 30 Hz, then apply the same
 // inputs for four 120 Hz steps. The pilot only reads exposed flight state.
 function horizonPilot(h){
+  // Input edges, not a sustained burn. Start each pair ~140 ms apart,
+  // putting the final press near the centre of purple's shift band.
+  if(h.stage==='ready'&&h.arrived===false){
+    const t=h.driveAge-(h.drivePhase==='purple'?1.70:0)
+    const taps=h.drivePhase==='idle'||h.drivePhase==='purple'
+    return {burn:taps&&(t>=.10&&t<.17||t>=.24&&t<.31),dir:0}
+  }
   const led=h.target-h.x-.14*h.vx
   let dir=Math.abs(led)>.063?Math.sign(led):0
   let burn=h.stage==='approach'||h.stage==='ready'||h.stage==='escape'||h.stage==='deck'&&h.armed

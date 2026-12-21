@@ -13,10 +13,17 @@ withPair(async({player,screen,equip,wait,advance,shot})=>{
   await player.addScriptTag({content:'window.deepPilot='+horizonPilot.toString()})
   await player.evaluate(()=>{
     const original=window.fly
-    window.fly=(s,...args)=>s.horizon?deepPilot(s.horizon):original(s,...args)
+    window.driveStages=new Set()
+    window.fly=(s,...args)=>{
+      if(!s.horizon)return original(s,...args)
+      if(s.horizon.stage==='ready')driveStages.add(s.horizon.drivePhase)
+      return deepPilot(s.horizon)
+    }
   })
   const win=await advance(5000)
   assert.ok(win.success,JSON.stringify(win))
+  // Reduced motion may bypass the cinematic, never the timed input.
+  assert.deepEqual(await player.evaluate(()=>[...driveStages]),['idle','purple','red'])
   const time=await player.textContent('#headline')
   await wait('target',time)
   await wait('callout','Rank #1')

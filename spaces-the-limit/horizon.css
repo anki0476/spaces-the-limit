@@ -85,3 +85,50 @@
   .deepSpace #hint{font-size:11px;margin-top:3px}
   .deepSpace .controls{height:clamp(30px,8.5vh,42px)}
 }
+
+/* Jump drive. The needle moves from full (right) toward empty (left). */
+#app[data-drive]{--drive:#c183ff}
+#app[data-drive="red"]{--drive:#ff515e}
+#app[data-drive="miss"]{--drive:#ffc078}
+#driveMeter{
+  width:min(100%,420px);margin:0 auto clamp(10px,2.3vh,23px);
+  text-shadow:0 1px 5px #020317;pointer-events:none
+}
+.driveReadout{
+  display:flex;justify-content:space-between;align-items:center;color:#f1f5ff;
+  font:700 clamp(10px,.9vw,15px)/1.25 var(--mono);text-transform:uppercase;letter-spacing:.06em
+}
+.driveReadout b{color:var(--drive)}
+#driveCharge,#driveVelocity{font:700 1.12em/1 var(--digits);margin-left:.25em}
+#driveVelocity{color:#a3fff0;display:inline-block;width:4ch;text-align:right}
+.driveTrack{
+  position:relative;margin:10px 1px;height:clamp(9px,1.35vh,17px);
+  background:#090d24e0;box-shadow:0 0 0 1px #c9e2ff63,0 2px 9px #020820;border-radius:2px
+}
+.driveTrack i{position:absolute;inset-block:0}
+.driveFill{
+  left:0;width:var(--charge);background:linear-gradient(#ffffff55,transparent),var(--drive);
+  box-shadow:0 0 14px color-mix(in srgb,var(--drive) 42%,transparent)
+}
+.driveTrack::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 1px),#100b3066 calc(5% - 1px) 5%)}
+.driveTrack .driveBand{
+  z-index:1;left:var(--low);width:calc(var(--high) - var(--low));inset-block:-3px;
+  border-inline:2px solid #ffc0b5;background:#ef284a;box-shadow:0 0 10px #ff405980
+}
+.driveBand::after{content:"";display:block;margin:auto;width:2px;height:100%;background:#ffe7de}
+.shiftNow .driveBand{background:#ff684b;box-shadow:0 0 16px #ff462e,0 0 0 2px white}
+.driveTrack .drivePointer{z-index:2;left:var(--charge);transform:translateX(-50%);inset-block:-5px;width:3px;background:white;box-shadow:0 0 5px #181338}
+.drivePointer::before{content:"";position:absolute;top:-1px;left:-4px;border:5.5px solid transparent;border-top-color:white}
+:is([data-drive="red"],[data-drive="miss"]) .driveBand{display:none}
+#app[data-drive] #burn{background:#6427b6;color:white;border:1px solid var(--drive);box-shadow:0 0 20px #921cff44}
+#app[data-drive="red"] #burn,#app[data-drive] .shiftNow~.controls #burn{background:#c91b39;border-color:#ff9a9a;box-shadow:0 0 22px #f9283b70}
+#app[data-drive="miss"] #burn{background:#1d2438}
+#app[data-drive] #burn.held{background:white;color:#16132c}
+#app[data-drive] .notice h2{font:750 clamp(14px,1.3vw,23px)/1.15 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+@media(max-height:540px){
+  #driveMeter{margin-bottom:6px;width:min(75vw,340px)}
+  .driveTrack{margin-top:6px;height:7px}
+}
+@media(max-width:380px){
+  .driveReadout{letter-spacing:0;font-size:9px}
+}

@@ -157,7 +157,10 @@ function saveProgress(){
 function down(name){for(const a of active.values())if(a===name)return true;return false}
 function clear(){
   active.clear();pendingTap=false;countTicks=0
-  if(flight.horizon)flight.horizon.lastPress=-Infinity
+  if(flight.horizon){
+    flight.horizon.lastPress=-Infinity
+    flight.horizon.driveTapped=false
+  }
   for(const id of controls)$(id).classList.remove('held')
 }
 let graphicsLost=false
@@ -474,7 +477,11 @@ function press(id,action){
   if(booth&&flight.phase==='ready')document.activeElement?.blur()
   if(action==='burn'&&!down('burn')){
     pendingTap=true
-    if(flight.horizon)Scene.horizon.escapePress(flight.horizon,performance.now()/1000)
+    if(flight.horizon){
+      const h=flight.horizon,now=performance.now()/1000
+      if(h.arrived)Scene.horizon.escapePress(h,now)
+      else Scene.horizon.drivePress(h,now)
+    }
   }
   active.set(id,action);$(action).classList.add('held')
 }
@@ -598,10 +605,10 @@ function rescueTick(s){
     if(!s.success)s.time+=Flight.DT
   }else s.time+=Flight.DT
   const skip=!Scene.cinematics||h.stage==='jump'&&pendingTap
-  const beforeJump=h.jumpAge
+  const beforeJump=h.transitElapsed
   Scene.horizon.step(h,down('burn')||pendingTap,Number(down('right'))-Number(down('left')),Flight.DT,skip)
   // Count the same transit for cinematic, skipped and reduced-motion flights.
-  if(!s.practice&&skip)s.time+=Math.max(0,h.jumpAge-beforeJump-Flight.DT)
+  if(!s.practice&&skip)s.time+=Math.max(0,h.transitElapsed-beforeJump-Flight.DT)
   pendingTap=false
   if(s.phase!=='done'&&(h.stage==='lost'||h.stage==='won')){
     clear()
@@ -913,6 +920,8 @@ function hud(s){
     return
   }
   if($('telemetry').dataset.horizon){
+    $('driveMeter').hidden=true
+    delete $app.dataset.drive
     delete $('telemetry').dataset.horizon
     $('speedUnit').textContent='m/s'
     $('vel').style.color=$('telemetry').style.color=''

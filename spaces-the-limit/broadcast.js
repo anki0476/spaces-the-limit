@@ -12,7 +12,8 @@ export function broadcast(getPilot,getScores,getChallenge){
     const stage=paused?'paused':count?'countdown':s.phase
     const showLimit=plan?.showLimit&&!paused
     const cutoffLost=!!(showLimit&&plan.cutoffLost)
-    const change=[stage,s.horizon?.stage,s.mission,pilot.id,pilot.name,pilot.country,pilot.model,showLimit,cutoffLost].join('/')
+    const drive=s.horizon?.stage==='ready'&&!s.horizon.arrived?s.horizon.drivePhase:null
+    const change=[stage,s.horizon?.stage,drive,s.mission,pilot.id,pilot.name,pilot.country,pilot.model,showLimit,cutoffLost].join('/')
     const now=performance.now()
     if(!force&&change===previous&&now<next)return
     previous=change
@@ -20,7 +21,7 @@ export function broadcast(getPilot,getScores,getChallenge){
     const board=getScores(s.mission)
     const packet={pilot,stage,mission:s.mission,success:s.success,result:s.result,challenge:getChallenge(),ghost:state.ghost,
       release:s.split?.label,
-      rescue:s.horizon?.stage,
+      rescue:s.horizon?.stage,drive,jumpSpeed:drive?Math.floor(100*s.horizon.driveSpeed):null,
       peak:Math.floor(s.peak*10)/10,height:s.horizon?.alt??s.h,fuel:s.horizon?.fuel??100*s.fuel/s.cap,
       velocity:s.horizon?.vy??s.vy,time:s.time,cutoff:showLimit?plan.limitPct:null,cutoffLost}
     if(force||board!==previousBoard){
@@ -54,6 +55,8 @@ export function commentary(frame,board){
   }
   if(stage==='paused')return 'Flight paused'
   if(mission!==1){
+    if(frame.drive)return frame.drive==='idle'?'Double-tap to ignite':frame.drive==='miss'?'Shift missed · Recharging':
+      frame.jumpSpeed+'% jump speed'
     if(stage==='rescue')return ({jump:'Jumping to Vesper',approach:'Mira’s beacon acquired',entry:'Approaching Nix',
       landing:'Counter the pull of Vesper',boarding:'Mira is boarding',deck:'Mira aboard',escape:'Escape in progress'})[frame.rescue]||'Rescue mission'
     if(stage==='ready')return board.pro?'Beat the pro’s time':'Fastest finish wins · Retries count'
@@ -76,6 +79,7 @@ export function commentary(frame,board){
 export function phaseLabel(frame){
   if(!frame)return 'Standby'
   if(frame.stage==='done')return frame.success?(frame.mission===3?'Docked':frame.mission===5?'Escaped':'Touchdown'):'Flight ended'
+  if(frame.stage==='rescue'&&frame.drive)return ({idle:'Earth orbit',purple:'Purple nitro',red:'Red nitro',miss:'Recharging'})[frame.drive]
   if(frame.stage==='rescue')return ({ready:'Distress call',jump:'Transit',approach:'Debris field',entry:'Nix orbit',
     landing:'Descent',boarding:'Boarding',deck:'Hatch sealed',escape:'Escape burn'})[frame.rescue]||'Crew rescue'
   if(frame.stage==='coast'&&frame.velocity<0)return 'Descent'

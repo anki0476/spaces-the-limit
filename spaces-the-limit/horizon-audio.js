@@ -1,4 +1,5 @@
 import {landingCue,deadline,PANEL_TIMES} from 'horizon-physics'
+import {HIGH} from 'jump-drive'
 // An onboard sonification of the gravity well. Use the game's effects bus
 // so the radio mixer can duck the entire soundscape during transmissions.
 function instrument(ac,fx,noise,jumping){
@@ -48,6 +49,36 @@ function instrument(ac,fx,noise,jumping){
     amp.gain.exponentialRampToValueAtTime(.0001,t+length)
     osc.start(t);osc.stop(t+length+.01)
   }
+  // The same pair of stereo voices follows both boost stages and the
+  // tunnel. The warning chirp leads the shift band by about 200 ms.
+  let previousPhase,shiftCue=false
+  function charge(h,now){
+    const phase=h.drivePhase,red=phase==='red',purple=phase==='purple'
+    const speed=h.driveSpeed||0,burn=red?1:purple?.76:0
+    if(previousPhase!==phase){
+      previousPhase=phase
+      shiftCue=false
+      if(purple)ping(85,246,.14,.43)
+      if(red){
+        ping(135,42,.22,.55)
+        ping(440,880,.081,.26)
+      }
+      if(phase==='miss')ping(275,62,.13,.45)
+    }
+    if(purple&&!shiftCue&&h.driveMeter<=HIGH+.08){
+      shiftCue=true
+      ping(660,880,.115,.18)
+      ping(880,1100,.1,.16,.14)
+    }
+    const tone=165+speed*126+(red?39:0)
+    bass(48+speed*23,.062+burn*.076,now)
+    drone(96+speed*55,.022+burn*.047,now)
+    halo(tone,.005+.022*burn,now)
+    mirror(tone+1.6+3*speed,.005+.022*burn,now)
+    wind.frequency.setTargetAtTime(245+830*speed,now,.052)
+    air.gain.setTargetAtTime(.026+.17*burn+.12*speed,now,.039)
+    out.gain.setTargetAtTime(1,now,.065)
+  }
   // Drive every envelope from the same clock as the tunnel. Nothing is
   // scheduled ahead, so a resumed jump picks up at the current camera pose.
   function jump(t,now){
@@ -55,25 +86,25 @@ function instrument(ac,fx,noise,jumping){
       const u=Math.max(0,Math.min(1,(t-a)/(b-a)))
       return u*u*(3-2*u)
     }
-    const thrust=ramp(0,1.75),ignition=ramp(2.7,3.6),tunnel=ramp(3.6,6.8)
-    const surge=ramp(2.7,3.06)*(1-ramp(3.1,3.9))
+    const ignition=ramp(2.7,3.6),tunnel=ramp(3.6,6.8)
+    const surge=ramp(2.9,3.26)*(1-ramp(3.32,3.88))
     const rush=ignition*(1-ramp(6.48,6.8))
     const release=ramp(6.8,6.91)*(1-ramp(6.91,7.32))
     const tail=ramp(6.8,7.2)*(1-ramp(7.2,9))
-    const engine=thrust*(1-ramp(2.4,2.72))
+    const engine=1-ramp(2.51,2.91)
     const sweep=2**(ignition*.52+tunnel*1.16)
     const wash=Math.sin(t*2.9+tunnel*6)
     // The center stays anchored to the engine. A detuned stereo pair
     // opens upward around it, then settles to a soft fifth after release.
-    const note=165*sweep*(1-.69*ramp(6.8,7.36))
-    const shine=.007+.024*rush+.009*tunnel*rush+.03*tail
-    bass(48+7*engine+15*surge+12*rush-12*release+7*ramp(7.1,7.4),
+    const note=165*sweep*(1-.69*ramp(6.8,7.36))+165*engine
+    const shine=.007+.02*engine+.024*rush+.009*tunnel*rush+.03*tail
+    bass(48+23*engine+15*surge+12*rush-12*release+7*ramp(7.1,7.4),
          .065+.066*engine+.095*surge+.067*rush+.17*release+.046*tail,now)
-    drone(108*sweep*(1-.69*ramp(6.8,7.26)),.025+.042*engine+.06*surge+.048*rush,now)
+    drone(108*sweep*(1-.69*ramp(6.8,7.26))+43*engine,.025+.042*engine+.06*surge+.048*rush,now)
     halo(note,shine*(1+.24*wash),now)
     mirror(note+1.2+3.8*rush,shine*(1-.24*wash),now)
     drift.pan?.setTargetAtTime(.45*wash*rush,now,.08)
-    wind.frequency.setTargetAtTime(255+270*engine+690*surge+(590+1400*tunnel)*rush+850*release+440*tail,now,.052)
+    wind.frequency.setTargetAtTime(255+820*engine+690*surge+(590+1400*tunnel)*rush+850*release+440*tail,now,.052)
     air.gain.setTargetAtTime(.04+.19*engine+.36*surge+.24*rush+.48*release+.12*tail,now,.04)
     out.gain.setTargetAtTime(1-.8*ramp(8.05,9),now,.07)
   }
@@ -82,7 +113,10 @@ function instrument(ac,fx,noise,jumping){
     const now=ac.currentTime
     if(now<next)return
     next=now+1/30
-    if(jumping)return jump(h.stageTime,now)
+    if(jumping){
+      if(h.stage==='ready')return charge(h,now)
+      return jump(h.jumpAge,now)
+    }
     const d=h.depth,fall=h.stage==='lost'?Math.min(1,h.stageTime/1.7):0
     const pull=55*(1-.28*d*d-.09*h.stress)*(1-.48*fall)
     const pulse=.5+.5*Math.sin(h.time*2.2+h.depth*23)
@@ -108,7 +142,7 @@ function instrument(ac,fx,noise,jumping){
 }
 
 export function makeHorizonAudio(){
-  let synth,flight,stage,hits,passed,caption,until,offSince,nextCall,open,warning,damage
+  let synth,flight,stage,hits,passed,caption,until,offSince,nextCall,open,warning,damage,wasJumping
   // Evaluate on the flight clock. Never queue a correction to play after
   // the craft has moved, or repeat a transmission when resuming from pause.
   function update(h,{ac,fx,noise,muted,say}){
@@ -116,11 +150,12 @@ export function makeHorizonAudio(){
     const expired=terminal&&h.stageTime>2.5
     const audible=h&&ac&&!muted&&!document.hidden&&!expired
     // Drop the jump's entire graph on skip, including its stereo voices.
-    const jumping=h?.stage==='jump'
-    if(!audible||flight!==h||jumping!==(stage==='jump')){
+    const jumping=h?.stage==='jump'||h?.stage==='ready'&&!h.arrived
+    if(!audible||flight!==h||jumping!==wasJumping){
       synth?.stop()
       synth=null
     }
+    wasJumping=jumping
     if(!h)return ''
     if(flight!==h){
       flight=h;stage='';hits=passed=warning=damage=0;open=false

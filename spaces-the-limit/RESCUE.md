@@ -17,7 +17,7 @@ Hold Space to climb, release to coast and tap to brake. A/D controls sideways dr
 
 ## Fly the rescue
 
-1. **Get to Vesper.** Match the tilt target. At 100 km let go of thrust, then tap Space again when the marker enters the cyan band to detach the payload. Recover the booster. Press Space to engage the jump drive. Press it again to skip the nine-second journey. Transit uses no lander fuel.
+1. **Get to Vesper.** Match the tilt target. At 100 km let go of thrust, then tap Space again when the marker enters the cyan band to detach the payload. Recover the booster. In orbit, double-tap Space or the thrust button to ignite purple nitro. The bar drains from right to left in 2.6 seconds. Double-tap again so your second press lands inside the red band (18–32% remaining). Aim for 25% for the quickest acceleration. Each pair must be within 350 ms. A miss recharges the drive in 0.85 seconds and you can try again. At 100% jump speed the portal opens. Press Space to skip the six-second flight. Transit uses no lander fuel.
 2. **Cross the debris fields.** You have **35 seconds from arrival to touch down safely**. Use A/D, the arrow keys or the touch arrows to keep the white diamond inside the brackets at each of three crossings. A miss costs 6% fuel and speed. Hold Space for speed, then coast through the final approach to save fuel. Release before final descent.
 3. **Land beside the shelter.** At 72 m, take control. Vesper pulls right with changing strength. Use short bursts of left thrust to counter it. Hold Space at **Brake now**, release at the cue and pulse again as needed. Touch down within 4.4 m of center at 4 m/s or less vertically and 2.7 m/s or less sideways.
 4. **Pick up Mira.** The jets lock while she crosses the pad and climbs aboard. This sequence counts toward your race time but uses neither deadline. Vesper tears two covers and a telemetry fin from the lander. These losses are cosmetic. Release Space before the next burn. There is no refueling on Nix.
@@ -33,7 +33,7 @@ Near Vesper, pulses of gravity pull the lander sideways, fracture Nix and shake 
 
 Select **Other missions → Event Horizon** in the [booth](http://127.0.0.1:8176/?booth) to race for the daily podium. A [spectator window](http://127.0.0.1:8176/?spectator) in the same browser profile follows along. Only a full rescue scores. The lowest T+ time wins. Ties share a rank to the hundredth.
 
-The race clock includes booster recovery, the full nine seconds of transit even if skipped, boarding and retries. A retry restores the fuel from the checkpoint. If reserves were too low, the retry starts earlier. **R** restarts the selected flight. **P** pauses. Practice flights never set records.
+The race clock includes booster recovery, nitro attempts, all six seconds of transit even if skipped, boarding and retries. A retry restores the fuel from the checkpoint. If reserves were too low, the retry starts earlier. **R** restarts the selected flight. **P** pauses. Practice flights never set records.
 
 ## Simulation and testing
 

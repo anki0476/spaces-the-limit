@@ -6,6 +6,7 @@ import {planet} from 'planets'
 import {makeHorizonShip} from 'horizon-ship'
 import {firmament} from 'firmament'
 import {createFlight,navigate,jumpEffect,exitView} from 'interstellar'
+import {drivePress,LOW,HIGH,inBand} from 'jump-drive'
 
 const $=id=>document.getElementById(id)
 const ease=T.MathUtils.smoothstep
@@ -25,17 +26,43 @@ function advice(h){
   const error=h.target-h.x-.20*h.vx
   return Math.abs(error)>.12?Math.sign(error):0
 }
+function driveGuidance(h){
+  const violet='#debaff'
+  if(h.drivePhase==='miss')return [h.driveMiss,'Recharging nitro. Try again in orbit.','Recharging',amber]
+  if(h.drivePhase==='red')return [h.driveDuration<1.56?'Perfect shift':'Red nitro','Portal opens at 100% jump speed.','Accelerating',red]
+  if(h.drivePhase==='purple'){
+    if(h.driveMeter<LOW)return ['Too late','Let the drive recharge.','Coast',amber]
+    const now=h.driveMeter<=HIGH+.035
+    return [now?'Double-tap now':'Purple nitro','Land the second tap in the red zone.',now?'Double-tap':'Wait for red',now?red:violet]
+  }
+  return ['Ignite purple nitro','Double-tap to start. Double-tap again in red.','Double-tap',violet]
+}
+function driveDisplay(h,paused,app){
+  const gauge=$('driveMeter')
+  gauge.hidden=paused||h.arrived||h.stage!=='ready'
+  if(gauge.hidden){delete app.dataset.drive;return}
+  const phase=h.drivePhase
+  app.dataset.drive=phase
+  gauge.classList.toggle('shiftNow',phase==='purple'&&inBand(h))
+  gauge.style.setProperty('--charge',h.driveMeter*100+'%')
+  gauge.style.setProperty('--low',LOW*100+'%')
+  gauge.style.setProperty('--high',HIGH*100+'%')
+  label('driveName',phase==='red'?'02 / Red nitro':phase==='miss'?'Recharge':'01 / Purple nitro')
+  label('driveCharge',Math.round(h.driveMeter*100)+'%')
+  label('driveVelocity',Math.floor(h.driveSpeed*100)+'%')
+}
+
 function guidance(h,practice,best,delay,time){
   const dir=advice(h)
   const steer=dir<0?'Steer left':dir>0?'Steer right':'On course'
   const course=dir?amber:ice
   if(h.stage==='ready')return h.arrived?
     ['Find Mira on Nix','Land within '+RESCUE_LIMIT+' s. Use A / D to steer against the pull.','Start rescue',ice]:
-    ['Distress call from Nix','Reach Mira within '+RESCUE_LIMIT+' s of arrival. Escape together.','Engage drive',ice]
+    driveGuidance(h)
   if(h.stage==='jump'){
     const t=h.jumpAge,k=ease(t,2.91,6.98)
-    return [t<2.9?'Leaving Earth':t<6.97?'Interstellar transit':'Arriving at Vesper',
-      t<2.9?'Jump drive charging':t<6.97?Math.ceil(2400*(1-k)).toLocaleString('en-US')+' ly remaining':'Steer the diamond into the brackets.','Skip',ice]
+    return [t<2.9?'Jump speed reached':t<6.97?'Interstellar transit':'Arriving at Vesper',
+      t<2.9?'100%  ·  Portal opening':t<6.97?Math.ceil(2400*(1-k)).toLocaleString('en-US')+' ly remaining':'Reach Mira in '+RESCUE_LIMIT+' s. Steer through the gaps.','Skip',ice]
   }
   if(h.stage==='approach'){
     const ahead=h.belt?.eta>0?h.belt:null
@@ -102,6 +129,7 @@ function instruments(s,paused,caption,tell,best,delay){
   const departing=h.stage==='escape'||h.stage==='won'
   app.classList.toggle('jumping',h.stage==='jump')
   app.classList.toggle('prejump',!h.arrived)
+  driveDisplay(h,paused,app)
   app.classList.toggle('captured',h.stage==='lost'&&delay>0)
   app.classList.toggle('returned',end)
   app.classList.toggle('canCoast',h.canCoast)
@@ -217,7 +245,7 @@ export function makeHorizon(camera,render,ctx){
     age+=dt
     const exit=exitView(h.jumpAge)
     camera.far=3800/exit.near
-    const {focus,local,trail,breakup}=ship(h,dt,exit)
+    const {focus,local,trail,breakup}=ship(h,dt,exit,motion)
     transit(h,camera)
     // Change skies inside the opaque tunnel. The target remains invisible
     // until the aperture opens at the far end, long after Earth has set.
@@ -264,5 +292,5 @@ export function makeHorizon(camera,render,ctx){
     cover.classList.add('horizonIcon')
     cover.innerHTML='<i></i>'
   }
-  return {draw,hud:instruments,badge,create:createFlight,step:navigate,escapePress}
+  return {draw,hud:instruments,badge,create:createFlight,step:navigate,escapePress,drivePress}
 }

@@ -13,6 +13,52 @@ const {smoothstep:ease,lerp}=T.MathUtils
 const halfAngle=Math.tan(24*pi/180)
 const signs=[-1,1]
 
+// The jump drive fires through the service module's aft nozzle. Its hot
+// core stays anchored at the throat as the exhaust expands and contracts.
+function jumpPlume(body){
+  const uniforms={time:{value:0},red:{value:0},gain:{value:0}}
+  const jet=new T.Mesh(new T.CylinderGeometry(1,1,1,20,42,true),new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`
+      uniform float time;
+      varying float u,edge,cell;
+      void main(){
+        u=1.-uv.y;
+        cell=.5+.5*cos(31.*u-1.1*sin(13.*time));
+        float wave=.026*sin(25.1327*uv.x+u*31.-time*27.);
+        vec3 p=position;
+        p.xz*=(.309+.12*u+.068*cell+wave)*pow(max(.001,1.-u),.81);
+        p.y=-u;
+        vec4 eye=modelViewMatrix*vec4(p,1.);
+        edge=abs(dot(normalize(normalMatrix*normal),normalize(eye.xyz)));
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      uniform float red,gain;
+      varying float u,edge,cell;
+      void main(){
+        vec3 tint=mix(vec3(.67,.08,1.9),vec3(2.1,.049,.041),red);
+        vec3 hot=mix(vec3(1.9,1.4,3.),vec3(3.,1.7,.76),red);
+        vec3 glow=tint*(1.+.43*cell)+hot*(exp(-11.*u)+.15*pow(cell,4.));
+        gl_FragColor=vec4(glow,gain*(.32+edge)*(1.-smoothstep(.19,1.,u)));
+      }`
+  }))
+  jet.position.y=-.758
+  jet.frustumCulled=false
+  jet.renderOrder=5
+  jet.material.forceSinglePass=true
+  body.add(jet)
+  return (time,red,gain,speed)=>{
+    jet.visible=gain>.001
+    if(!jet.visible)return
+    uniforms.time.value=time
+    uniforms.red.value=red
+    uniforms.gain.value=gain
+    const width=1+.28*speed
+    jet.scale.set(width,gain*(3.4+1.65*speed+.18*Math.sin(59*time)),width)
+  }
+}
+
 // Reuse the vehicle from the booster handoff. Two antenna booms open as
 // Earth recedes and fold away as the lander leaves its service module.
 function rescueLander(frame){
@@ -50,6 +96,7 @@ function rescueLander(frame){
     return sprite
   }
   const main=jet(group(body,0,-.74,0),.93)
+  const nitro=jumpPlume(body)
   const retro=jet(group(body,0,.23,0),.80)
   const wake=lampFlare(body,0,-.8,0,0x51eaff)
   const ports=signs.map(side=>{
@@ -84,14 +131,16 @@ function rescueLander(frame){
       plume(Math.max(0,-impulse*side),t)
     }
   })
-  return {body,animate(t,open,turn,power,impulse,detach,alt,boost){
+  return {body,animate(t,open,turn,power,impulse,detach,alt,boost,age,red,gain,speed){
     service.visible=detach<1
     service.position.set(4*detach*detach,-detach*5,-detach*13)
     service.rotation.z=detach*.6
-    main(detach>0?0:power,t)
+    main(detach>0?0:power*(1-gain),t)
+    nitro(age,red,gain,speed)
     retro(detach===1?power*Math.min(1,.085+alt*.33):0,t,boost)
     wake.visible=detach===0
-    wake.scale.setScalar(.56+power*(1.16+.12*Math.cos(59*t)))
+    wake.material.color.set(gain>0?(red?0xff2613:0xa937ff):0x51eaff)
+    wake.scale.setScalar(.56+power*(1.16+.12*Math.cos(59*t))+gain*(1.2+speed))
     for(const port of ports)port(t,open,turn,impulse)
   }}
 }
@@ -131,7 +180,7 @@ function debris(frame){
     const a=rand()*tau,r=.49+rand()*.93
     return {x:Math.cos(a)*r,y:Math.sin(a)*r,z:rand(),r:.00032+rand()*.00062}
   })
-  return (h,t,distance,width,height,drift,open,turn)=>{
+  return (h,t,distance,width,height,drift,open,turn,acceleration)=>{
     const belt=h.belt
     const size=Math.min(height,width*.63)
     let count=0
@@ -171,13 +220,16 @@ function debris(frame){
     for(let i=0;i<flecks.length;i++){
       const f=flecks[i]
       const u=T.MathUtils.euclideanModulo(f.z+drift*.28,1)
-      const r=height*f.r*ease(Math.min(u,1-u),0,.08)
-      const stretch=.003+.027*(h.burn?1:.23)+.011*h.depth
+      // Distant trails need a minimum projected width or they break into
+      // dotted lines when the camera pulls back on a portrait display.
+      const radius=acceleration>0?Math.max(f.r*(1+acceleration),.0019*(4-3.88*u)):f.r
+      const r=height*radius*ease(Math.min(u,1-u),0,.08)
+      const stretch=acceleration>0?.035+.63*acceleration**2:.003+.027*(h.burn?1:.23)+.011*h.depth
       transform.matrix.makeScale(r,r,height*stretch)
       transform.matrix.setPosition(width*f.x*.63,height*f.y*.61,(-4+3.88*u)*distance)
       dust.setMatrixAt(i,transform.matrix)
     }
-    dust.material.opacity=.61*open*(1-.76*Math.sin(pi*turn))
+    dust.material.opacity=.61*open*(1-.76*Math.sin(pi*turn))+.54*acceleration
     dust.instanceMatrix.needsUpdate=true
   }
 }
@@ -199,7 +251,7 @@ export function makeHorizonShip(scene,camera){
   pulse.position.set(0,-1.34,.12)
   scene.add(key,fill,rim)
   let drift=0,bank=0,age=0,previous
-  return (h,dt,exit)=>{
+  return (h,dt,exit,motion=true)=>{
     const reach=11.25*Math.max(1,.936/camera.aspect)
     camera.fov=48
     camera.position.set(0,reach*.324,reach)
@@ -225,12 +277,17 @@ export function makeHorizonShip(scene,camera){
     const turn=escaping?ease(h.alt,18,120):0
     const sweep=Math.sin(turn*pi)
     const open=ease(t,.18,2.56)
-    const power=phase==='landing'?h.power:h.burn?1:0
+    const speed=h.arrived?0:(h.driveSpeed||0)
+    const red=h.drivePhase==='red'
+    const gain=h.arrived?0:red?1-ease(j,2.88,3.42):
+      h.drivePhase==='purple'?ease(h.driveAge,0,.16):h.drivePhase==='miss'?1-ease(h.driveAge,0,.18):0
+    const power=phase==='landing'?h.power:!h.arrived&&!jump?gain:h.burn?1:0
     if(previous!==h){drift=0;bank=0;age=0;previous=h}
     age+=dt
     bank=T.MathUtils.damp(bank,h.steer||0,7,dt)
-    drift+=dt*(.43+power*.8+h.depth*1.05)*Math.cos(turn*pi)
-    field(h,t,distance,width,height,drift,open*(1-fall)*ease(j,7.53,9)*(1-local),turn)
+    const acceleration=motion?speed*(1-ease(j,.5,1.7)):0
+    drift+=dt*(.43+power*.8+h.depth*1.05+3.8*acceleration)*Math.cos(turn*pi)
+    field(h,t,distance,width,height,drift,open*(1-fall)*ease(j,7.53,9)*(1-local),turn,acceleration)
 
     // Anchor the engine centre exactly to the controls. The camera stays
     // fixed during the gravity turn, so the nose swings towards the viewer.
@@ -274,6 +331,15 @@ export function makeHorizonShip(scene,camera){
       body.rotation.z+=.26*swing+.49*bankIn+.27*brake+.12*Math.sin(j*4)*rush
       body.rotation.x-=.27*track
     }
+    // Pull to the side of the nozzle as the pilot builds speed. Hand the
+    // same angle back to the departure camera as it swings past the wing.
+    const depart=1-ease(j,.08,1.27),pull=speed*depart
+    const lean=.49*gain+.27*speed
+    body.rotation.y-=lean*depart
+    body.rotation.z+=.13*pull
+    body.position.x+=width*.064*pull
+    body.position.y+=height*(.048*pull+.15*depart*ease(age,0,.85))
+    body.position.z-=distance*.104*pull
     // Move continuously from a distant globe to its north-pole landing site.
     // The site and the vehicle use the same camera frame at every altitude.
     const ground=site.base
@@ -323,7 +389,7 @@ export function makeHorizonShip(scene,camera){
         focus=z
       }
     }
-    animate(t,open*(1-detach),turn,power,h.steer*(1-turn*2),detach,h.alt*.23,h.nitro>0)
+    animate(t,open*(1-detach),turn,power,h.steer*(1-turn*2),detach,h.alt*.23,h.nitro>0,age,red,gain,speed)
 
     // The disc lights the day side, while the engine plume reflects back
     // from the foil and the near edges of the solar wings.
@@ -334,8 +400,8 @@ export function makeHorizonShip(scene,camera){
     rim.intensity=1.55+open*(2.63+5.9*h.depth)
     rim.color.set(!h.arrived&&j<6.65?0x75ceff:0xffad53)
     if(jump)rim.intensity+=6.1*rush+12*ease(j,6.75,6.96)*(1-ease(j,6.96,7.59))
-    pulse.color.set(h.nitro>0?0xb44aff:h.flash>0?0xff4116:0x58caff)
-    pulse.intensity=fall>=1?0:h.nitro>0?3.2:1.42*(h.flash||0)+power*.18
+    pulse.color.set(gain>0?(red?0xff1406:0xae38ff):h.nitro>0?0xb44aff:h.flash>0?0xff4116:0x58caff)
+    pulse.intensity=fall>=1?0:h.nitro>0?3.2:1.42*(h.flash||0)+power*.18+gain*(3.4+speed*2.3)
     if(detach>0){
       pulse.position.y=.15
       key.position.set(-6,12,10)
