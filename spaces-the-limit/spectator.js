@@ -76,7 +76,12 @@ function display(){
   text('model',pilot?models.find(m=>m.id===pilot.model)?.name+'   /   MOD-'+pilot.model:'Altitude Run')
   text('peakLabel',status==='done'?'Final peak':'Live peak')
   text('peak',frame?altitude(frame.peak):'—')
-  text('remaining',frame?Math.round(frame.fuel)+'%':'—')
+  const limit=frame?.cutoff
+  $('cutoffKey').hidden=!limit
+  if(limit)text('cutoffKey','Min '+limit.toFixed(2)+'%')
+  $('feature').dataset.cutoff=frame?.cutoffLost?'lost':''
+  $('feature').style.setProperty('--cutoff',(limit||0)+'%')
+  text('remaining',frame?(limit&&frame.fuel<10?frame.fuel.toFixed(2):Math.round(frame.fuel))+'%':'—')
   const ghost=frame?.ghost
   $('ghostFeed').hidden=!ghost
   text('ghostFeed',ghost?'Ghost · '+ghost.name+'  /  '+(ghost.result||ghost.phase+' · '+altitude(ghost.h)):'')

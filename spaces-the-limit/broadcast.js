@@ -7,17 +7,20 @@ export function broadcast(getPilot,getScores,getChallenge){
   let state,previous='',next=0,previousBoard
   function send(force=false){
     if(!state)return
-    const {s,paused,count}=state
+    const {s,paused,count,plan}=state
     const pilot=getPilot()
     const stage=paused?'paused':count?'countdown':s.phase
-    const change=[stage,s.mission,pilot.id,pilot.name,pilot.country,pilot.model].join('/')
+    const showLimit=plan?.showLimit&&!paused
+    const cutoffLost=!!(showLimit&&plan.cutoffLost)
+    const change=[stage,s.mission,pilot.id,pilot.name,pilot.country,pilot.model,showLimit,cutoffLost].join('/')
     const now=performance.now()
     if(!force&&change===previous&&now<next)return
     previous=change
     next=now+(['ready','paused','done'].includes(stage)?1000:100)
     const board=getScores()
     const packet={pilot,stage,mission:s.mission,success:s.success,result:s.result,challenge:getChallenge(),ghost:state.ghost,
-      peak:Math.floor(s.peak*10)/10,height:s.h,fuel:100*s.fuel/s.cap,velocity:s.vy,time:s.time}
+      peak:Math.floor(s.peak*10)/10,height:s.h,fuel:100*s.fuel/s.cap,velocity:s.vy,time:s.time,
+      cutoff:showLimit?plan.limitPct:null,cutoffLost}
     if(force||board!==previousBoard){
       packet.board=board
       previousBoard=board
@@ -27,8 +30,8 @@ export function broadcast(getPilot,getScores,getChallenge){
   channel.onmessage=e=>{if(e.data==='watch')send(true)}
   window.addEventListener('pagehide',()=>channel.postMessage('offline'))
   setInterval(()=>send(true),2000)
-  return (s,paused,count,ghost)=>{
-    state={s,paused,count,ghost}
+  return (s,paused,count,ghost,plan)=>{
+    state={s,paused,count,ghost,plan}
     send()
   }
 }
@@ -50,6 +53,7 @@ export function commentary(frame,board){
   if(mission!==1)return ['','','Mars delivery','ISS rendezvous','Moon landing'][mission]
   if(stage==='ready')return board.pro?'Climb higher than the pro and land safely':'How high can you go and still make it home?'
   if(stage==='countdown')return 'Ready for liftoff'
+  if(frame.cutoffLost)return 'Landing impossible · Below fuel limit'
   if(challenge&&peak>challenge.score)return 'Land to beat the pro'
   if(peak>(board.target||100000))return 'Land to take the lead'
   if(peak>0&&peak===board.target)return 'Level with the leader'

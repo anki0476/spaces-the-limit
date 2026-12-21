@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const {withPair}=require('./booth-pair.cjs')
 
-withPair(async({player:p,frame,shot,equip,advance,next,rows,wait})=>{
+withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
   const text=id=>p.textContent('#'+id)
   const visible=id=>p.isVisible('#'+id)
   const draw=async(name,dt=40)=>{
@@ -57,6 +57,30 @@ withPair(async({player:p,frame,shot,equip,advance,next,rows,wait})=>{
     instruments(probe,Flight.hudPlan(probe),Math.ceil(100*probe.fuel/probe.cap))
   })
   assert.equal(await text('reserveRisk'),'Short by <1%')
+  const boundary=async ticks=>p.evaluate(ticks=>{
+    const probe=Flight.make()
+    for(let i=0;i<ticks;i++)Flight.step(probe,true,0)
+    hud(probe)
+  },ticks)
+  await boundary(1451)
+  assert.equal(await text('fuel'),'5.62%')
+  assert.equal(await text('cutoffValue'),'5.62%')
+  assert(await visible('cutoffTick'))
+  assert.equal(await text('reserveRisk'),'Landing at risk')
+  await wait('cutoffKey','5.62%')
+  await boundary(1452)
+  assert.equal(await text('fuel'),'5.51%')
+  assert.equal(await text('reserveRisk'),'Landing impossible')
+  await wait('callout','Landing impossible')
+  assert.equal(await screen.textContent('#remaining'),'5.51%')
+  for(const [w,h] of [[1280,720],[390,844],[667,375],[320,568]]){
+    await resize(w,h)
+    for(const id of ['#cutoffTick','#cutoffValue','#reserveRisk'])await fit(id)
+    await shot(p,'cutoff-'+w)
+  }
+  await resize(1280,720)
+  await p.evaluate(()=>hud(flight))
+  assert(!await visible('cutoffTick'))
   assert((await advance(2100,9.6)).success)
   await p.evaluate(()=>{for(let i=0;i<25;i++)frameStep()})
   await p.keyboard.down('Space')

@@ -17,7 +17,11 @@ const Flight = (()=>{
       fuel:cap,cap,power:0,rcs:0,tilt:0,score:0,result:'',wind:0,burst:0,pulses:0,wasDown:false,
       separated:false,recovered:false,success:false,firstBrake:null,warp:1,stageTime:0,pitch:0,orbitalSpeed:0,arrived:false}
   }
-  function change(s,phase){s.phase=phase;s.stageTime=0;s.burst=0;s.power=0}
+  function change(s,phase){
+    // The cutoff limit applies to fuel saved on ascent, never to fuel spent braking.
+    if(phase==='coast'&&s.mission===1)s.cutoffFuel=s.fuel
+    s.phase=phase;s.stageTime=0;s.burst=0;s.power=0
+  }
   function gravity(body,h){
     const p=planets[body]
     return p.g*(p.r/(p.r+Math.max(0,h)))**2
@@ -32,7 +36,8 @@ const Flight = (()=>{
   // The tank is metered in full-power ascent seconds. Landing pulses
   // use a separate arcade cost. Terminal approach speed levels off once
   // drag has absorbed the extra velocity from a high-altitude fall.
-  const SOLO_FLOW=6.45, SOLO_CADENCE=.5, SOLO_PULSE=SOLO_FLOW*DT*BURST_TICKS
+  const soloBrake=Object.freeze({flow:6.45,thrust:16.5,drag:.0052,vent:.105,maxDrag:67})
+  const SOLO_FLOW=soloBrake.flow, SOLO_CADENCE=.5, SOLO_PULSE=SOLO_FLOW*DT*BURST_TICKS
   const descentProfile=[
     [0,0,0],[3,2.45,3],[10,7.7,5],[20,14.66,7.1],[30,19.8,8.5],
     [40,23.4,9.15],[60,27.85,10],[80,30.41,10.5],[100,32.87,11],
@@ -58,20 +63,28 @@ const Flight = (()=>{
     }
     return coast
   }
+  // Last viable powered tick at 120 Hz. test/cutoff.test.js replays a safe
+  // landing here and bounds every later release through tank exhaustion.
+  const LAST_SAFE_TICK=1451
+  function burnTrial(ticks){
+    const copy=make()
+    copy.phase='ascent'
+    for(let i=0;i<ticks&&copy.phase==='ascent';i++){copy.time+=DT;launch(copy,true)}
+    return copy
+  }
   let soloTarget
   function releasePoint(){
     // Find the last launch tick that leaves the recommended landing reserve.
     // The baseline vehicle, ascent profile and tank are identical each round.
     if(soloTarget)return soloTarget
-    let low=0,high=Math.ceil(make().cap/DT)
+    const minFuel=burnTrial(LAST_SAFE_TICK).fuel
+    let low=0,high=LAST_SAFE_TICK
     while(low<high){
       const ticks=Math.ceil((low+high)/2)
-      const copy=make()
-      copy.phase='ascent'
-      for(let i=0;i<ticks&&copy.phase==='ascent';i++){copy.time+=DT;launch(copy,true)}
+      const copy=burnTrial(ticks)
       const peak=predictApex(copy).peak
       if(copy.fuel>=budget(peak)){
-        soloTarget={fuel:copy.fuel,peak,time:copy.time}
+        soloTarget={fuel:copy.fuel,peak,time:copy.time,minFuel}
         low=ticks
       }else high=ticks-1
     }
@@ -124,7 +137,10 @@ const Flight = (()=>{
     const cue=returning?(tapIn<=lead?'tap':'coast'):
       s.phase==='coast'||s.phase==='entry'||s.phase==='done'?'coast':
       margin<0?'risk':burnLeft<=.5?'release':'climb'
-    const plan={peak,reserve,margin,burnLeft,cutFuel:target.fuel,cutPeak:target.peak,cue,zone:band}
+    const cutoffLost=(s.cutoffFuel??s.fuel)<target.minFuel
+    const limitPct=100*target.minFuel/s.cap
+    const plan={peak,reserve,margin,burnLeft,cutFuel:target.fuel,cutPeak:target.peak,cue,zone:band,
+      limitPct,cutoffLost,showLimit:flying||s.phase==='entry'||(returning&&(!s.pulses||cutoffLost))}
     if(includeLanding){plan.taps=taps;plan.tapIn=tapIn;plan.impact=impact}
     return plan
   }
@@ -314,13 +330,13 @@ const Flight = (()=>{
     s.power=s.burst?Math.min(1,s.fuel/(DT*cost)):0
     s.fuel=Math.max(0,s.fuel-s.power*cost*DT)
     if(s.burst)s.burst--
-    const thrust=earth?(long?15.68:16.5):body==='mars'?16.5:body==='moon'?9.8:(s.direction||1)*1.12
+    const thrust=earth?(long?15.68:soloBrake.thrust):body==='mars'?16.5:body==='moon'?9.8:(s.direction||1)*1.12
     // Effective drag area includes a reefed decelerator and a vented
     // air brake while pulsing. Neither contributes thrust at zero speed.
     let k=0
-    if(earth)k=(.0052+.105*s.power)*Math.exp(-s.h/8500)
+    if(earth)k=(soloBrake.drag+soloBrake.vent*s.power)*Math.exp(-s.h/8500)
     if(body==='mars')k=.00056*Math.exp(-s.h/11100)
-    const a=s.power*thrust-gravity(body,s.h)-Math.sign(s.vy)*Math.min(67,k*s.vy*s.vy)
+    const a=s.power*thrust-gravity(body,s.h)-Math.sign(s.vy)*Math.min(soloBrake.maxDrag,k*s.vy*s.vy)
     vertical(s,a,DT)
     if(s.h<=0)contact(s)
     else if(dock&&(s.h>27||s.stageTime>60))finish(s,'Missed port')
@@ -427,6 +443,6 @@ const Flight = (()=>{
     if(s.phase==='return')returnStep(s,tap)
     else launch(s,thrust||tap)
   }
-  return {make,step,entryDuration,entryCorrection,altitudePlan,hudPlan,padCorrection,pitchTarget,routeInfo,VMAX,checkpoint,gravity,wind,zone,bottom,DT,LIMIT,SAFE_Y,SAFE_X,BURST_TICKS,planets,names,destinations,KARMAN}
+  return {make,step,entryDuration,entryCorrection,altitudePlan,hudPlan,padCorrection,pitchTarget,routeInfo,VMAX,checkpoint,gravity,wind,zone,bottom,DT,LIMIT,SAFE_Y,SAFE_X,BURST_TICKS,planets,names,destinations,KARMAN,soloBrake}
 })()
 if(typeof module!=='undefined')module.exports=Flight

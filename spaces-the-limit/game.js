@@ -561,6 +561,10 @@ function guidance(s,plan){
   const p=Flight.planets[s.body],solo=s.mission===1,earth=s.body==='earth',dock=s.body==='iss'
   const stage='0'+s.mission+'  /  '+names[s.mission]
   if(paused)return tell('Flight control','Paused','Press P or tap resume to continue.','Resume')
+  if(plan?.showLimit&&plan.cutoffLost){
+    const action=s.phase==='ascent'?'Release':!s.fuel?'Empty':s.phase==='return'?'Tap brake':'Coast'
+    return tell('Altitude Run  /  Fuel limit','Too little fuel','Release earlier on your next flight.',action,'#ff8187')
+  }
   if(Scene.trackerPower(s)&&s.fuel){
     const dir=solo?Flight.padCorrection(s):0
     return tell(solo?'Altitude Run':'Booster return',dir?dir>0?'Steer right':'Steer left':'Entry burn',
@@ -587,7 +591,7 @@ function guidance(s,plan){
       'Missed approach':'Steer back to the centre as you slow down.',
       'Transfer fuel spent':'Coast between burns. Avoid repeated braking.',
       'Short flight':'Hold launch longer to climb.',
-      'Hard landing':Scene.debrief.advice,
+      'Hard landing':plan?.cutoffLost?'Save at least '+plan.limitPct.toFixed(2)+'% landing fuel before you coast.':Scene.debrief.advice,
       'Off target':'Steer between the cyan marks with A and D.',
       'Too much drift':'Tap the opposite arrow to cancel sideways drift.',
       'Missed separation':'Keep holding launch until the payload separates at 100 km.',
@@ -688,7 +692,17 @@ function instruments(s,plan,pct){
   const guide=$('guide')
   guide.hidden=!(turn||budget||route||entry)
   $app.classList.toggle('planning',budget)
-  $('reserveRisk').hidden=!budget||plan.margin>=0
+  const mark=budget&&plan.showLimit
+  $('cutoffTick').hidden=$('cutoffLabel').hidden=$('cutoffValue').hidden=!mark
+  $app.classList.toggle('belowCutoff',mark&&plan.cutoffLost)
+  if(mark){
+    const limit=plan.limitPct.toFixed(2)+'%'
+    if($('cutoffValue').textContent!==limit){
+      $('cutoffValue').textContent=limit
+      $app.style.setProperty('--cutoff',plan.limitPct+'%')
+    }
+  }
+  $('reserveRisk').hidden=!budget||(!plan.cutoffLost&&plan.margin>=0)
   $app.classList.toggle('routing',route||turn||entry)
   $('left').classList.remove('suggest')
   $('right').classList.remove('suggest')
@@ -697,8 +711,8 @@ function instruments(s,plan,pct){
   if(budget){
     const need=Math.ceil(100*plan.reserve/s.cap)
     // A negative margin can be hidden when the two percentages round up alike.
-    if(plan.margin<0){
-      const warning=need===pct?'Short by <1%':'Landing at risk'
+    if(plan.cutoffLost||plan.margin<0){
+      const warning=plan.cutoffLost?'Landing impossible':need===pct?'Short by <1%':'Landing at risk'
       if($('reserveRisk').textContent!==warning)$('reserveRisk').textContent=warning
     }
     const down=s.phase==='return'
@@ -757,7 +771,9 @@ function hud(s){
   document.body.classList.toggle('show-speed',showSpeed)
   document.body.classList.toggle('in-zone',showSpeed&&s.vy<-p.safe)
   $('burn').style.setProperty('--pulse',returning&&!paused?s.burst/Flight.BURST_TICKS:0)
-  const vals={altLabel:dock?'Range':'Altitude',velLabel:dock?'Closing':'Vert. speed',unit:s.h>=1000?'km':'m',alt:s.h>=1000?(s.h/1000).toFixed(1):s.h.toFixed(1),vel:dock?(-s.vy).toFixed(2):s.h>=1000?s.vy.toFixed():s.vy.toFixed(1),fuel:pct+'%'}
+  // The last viable cutoff and the first impossible one both round up to 6%.
+  const shownFuel=plan?.showLimit&&fuel<10?fuel.toFixed(2):pct
+  const vals={altLabel:dock?'Range':'Altitude',velLabel:dock?'Closing':'Vert. speed',unit:s.h>=1000?'km':'m',alt:s.h>=1000?(s.h/1000).toFixed(1):s.h.toFixed(1),vel:dock?(-s.vy).toFixed(2):s.h>=1000?s.vy.toFixed():s.vy.toFixed(1),fuel:shownFuel+'%'}
   const seconds=Math.floor(s.time+1e-6)
   vals.met=countTicks?'T−00:00:0'+countNumber():'T+'+[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
     .map(n=>String(n).padStart(2,'0')).join(':')

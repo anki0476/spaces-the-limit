@@ -16,6 +16,21 @@
 #reserveRisk::before{content:'▲';margin-right:.55em}
 .planning .tank{height:7px}
 .planning #bar{width:var(--has)!important}
+/* Fixed ascent limit. Keep the white live pointer above the red fuel segment. */
+#cutoffTick{
+  position:absolute;inset:0 auto 0 0;width:var(--cutoff);background:#ee394d;
+  box-shadow:inset 0 1px #ff9a96
+}
+#cutoffTick::after{
+  content:"";position:absolute;right:-1px;top:50%;width:2px;height:15px;
+  transform:translateY(-50%);background:#ff5262;box-shadow:0 0 0 1px #320c1ac9
+}
+#cutoffLabel,#cutoffValue,.belowCutoff :is(#fuel,#reserveRisk){color:#ff858c}
+#cutoffLabel{font:700 .94em/1.2 var(--mono);text-align:left}
+#cutoffLabel::before{content:"";display:inline-block;width:.67em;height:.67em;margin-right:.42em;background:#ff5262}
+.belowCutoff #reserveRisk{letter-spacing:.055em}
+.belowCutoff #cutoffTick{background:#802839}
+.belowCutoff #bar{background:#f83a52}
 @media(max-width:860px){
   #app.planning #guide>div:first-child{font-size:clamp(9px,1.42vw,12px)}
 }

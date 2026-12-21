@@ -162,9 +162,9 @@ export function createBooth(ship,renderer){
   }
   function update(s,paused,count,plan,ghost){
     if(s.phase==='ready'||s.mission!==1)challenge=null
-    report(s,paused,count,ghost)
+    report(s,paused,count,ghost,plan)
     const proFlight=$('proFlight')
-    proFlight.hidden=!challenge||s.phase==='done'||paused
+    proFlight.hidden=!challenge||s.phase==='done'||paused||!!plan?.cutoffLost
     if(!proFlight.hidden){
       const text=Math.floor(s.peak*10)/10>challenge.score?'Land to beat the pro':'Pro target · '+format(challenge.score)
       if(proFlight.textContent!==text)proFlight.textContent=text

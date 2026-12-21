@@ -148,6 +148,8 @@ The transfer and landing stages have separate fuel budgets. A failed transfer ca
 
 The altitude forecast integrates a copy of the flight to its apex. The ascent reserve comes from simulated two-taps-per-second landing trials with timing slack. The estimate updates with altitude and is recalculated during braking based on the current speed and active pulse. It does not lock fuel or fire the thrusters.
 
+In Altitude Run, the red **Min at cutoff** mark shows the last fuel level from which a soft landing is possible with perfect timing. Keep at least **5.62%** when you stop climbing. The very next simulation step leaves **5.51%** and makes a safe landing impossible. The cyan reserve allows timing slack. You can spend the red portion while braking and land with an empty tank. Run `node --test test/cutoff.test.js` to replay the boundary landing and check all later cutoffs.
+
 The prototype uses two flight axes, a tuned crosswind profile, simplified fuel and side jets, compressed scene distances and time, and separate flight conditions for the short and long missions. The 100 km line triggers staging only in missions 2–4. Transfer targeting, atmospheric capture and orbital rendezvous are condensed for play. The ISS view follows a circular path in an accelerated frame with local relative docking controls. This is an arcade flight model. It does not calculate an interplanetary trajectory, heating or full orbital insertion.
 
 ## Mission Control

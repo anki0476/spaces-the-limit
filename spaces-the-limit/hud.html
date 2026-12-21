@@ -124,10 +124,13 @@
     </div>
     <section class="systems" aria-label="Fuel and guidance">
       <div class="fuel"><span id="fuelLabel">Fuel</span> <b id="fuel">100%</b></div>
-      <div class="tank"><div id="bar"></div></div>
+      <div class="tank"><i id="cutoffTick" aria-hidden="true" hidden></i><div id="bar"></div></div>
       <div id="guide" hidden>
-        <div><span id="forecastLabel"></span><b id="gNow"></b><span id="reserveLabel">Landing reserve</span><span id="gGoal"></span></div>
-        <strong id="reserveRisk" hidden>Landing at risk</strong>
+        <div>
+          <span id="cutoffLabel" title="Below this much fuel at engine cutoff, a soft landing is impossible." hidden>Min at cutoff</span><b id="cutoffValue" hidden></b>
+          <span id="forecastLabel"></span><b id="gNow"></b><span id="reserveLabel">Landing reserve</span><span id="gGoal"></span>
+        </div>
+        <strong id="reserveRisk" role="status" hidden>Landing at risk</strong>
         <div class="strip"><span></span><i></i></div>
       </div>
       <aside id="telemetry" hidden></aside>

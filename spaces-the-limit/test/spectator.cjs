@@ -46,7 +46,10 @@ withPair(async({player,screen,ready,wait,shot,equip,advance,next,rows})=>{
   await equip('COMET','CA','03')
   await player.keyboard.down('Space')
   await player.evaluate(()=>{for(let i=0;i<570;i++)frameStep()})
-  await wait('callout','Land to take the lead')
+  // This pilot never releases. Even a new peak cannot earn a rank.
+  await wait('callout','Landing impossible')
+  assert.equal(await screen.textContent('#remaining'),'0.00%')
+  assert.equal(await player.textContent('#reserveRisk'),'Landing impossible')
   await shot(screen,'spectator')
   for(const [width,height] of [[1280,720],[480,820]]){
     await screen.setViewportSize({width,height})
@@ -60,6 +63,7 @@ withPair(async({player,screen,ready,wait,shot,equip,advance,next,rows})=>{
   await player.keyboard.up('Space')
   await next()
   await wait('phase','On the pad')
+  assert(await screen.isHidden('#cutoffKey'))
   assert.equal(await screen.textContent('#peak'),'0.0 m')
   await player.close()
   await wait('callout','Waiting')
