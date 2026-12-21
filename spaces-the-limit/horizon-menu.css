@@ -1,0 +1,38 @@
+/* The fifth flight spans the phone grid. Let the live preview use the
+   remaining height without forcing the final card beneath the viewport. */
+@media(max-width:800px) and (min-height:601px),(max-width:800px) and (orientation:portrait){
+  #routePage:has(.horizonIcon) .flightdeck{min-height:clamp(136px,24vh,215px)}
+  #routes .route[data-mission="5"] .cover{min-height:76px}
+  #routes .route[data-mission="5"] .cert{inset:auto auto 6px 8px}
+  #routes .route[data-mission="5"] .number{inset:6px auto auto 8px}
+}
+@media(max-width:800px) and (min-height:601px) and (max-height:850px),
+      (max-width:800px) and (orientation:portrait) and (max-height:850px){
+  #routePage:has(.horizonIcon) footer{display:none}
+  #routes:has(.horizonIcon){gap:8px}
+  #routes:has(.horizonIcon) .cover{height:clamp(39px,calc(19vh - 69px),80px)}
+  #routes:has(.horizonIcon) .brief{padding:3px 9px 7px}
+  #routes:has(.horizonIcon) .brief span{margin:4px 0 6px;line-height:1.25}
+  #routes:has(.horizonIcon) .pick{padding-top:3px}
+}
+@media(orientation:portrait) and (max-height:650px),
+      (max-width:350px) and (max-height:740px){
+  #routePage:has(.horizonIcon) .eyebrow{display:none}
+  #routes:has(.horizonIcon) strong{font-size:15px}
+  #routes:has(.horizonIcon) .brief{padding:2px 8px 6px}
+  #routes:has(.horizonIcon) .brief span{font-size:11px;margin:3px 0 4px;line-height:1.22}
+  #routes:has(.horizonIcon) .pick{font-size:11px}
+  #routes:has(.horizonIcon) .pick i{font-size:16px}
+}
+@media(orientation:landscape) and (max-width:720px) and (max-height:600px){
+  #routes:has(.horizonIcon) .brief{padding:4px 6px 7px}
+  #routes:has(.horizonIcon) strong{font-size:14px}
+  #routes:has(.horizonIcon) .pick{font-size:11px}
+  #routes:has(.horizonIcon) .pick i{font-size:15px}
+  #routes:has(.horizonIcon) .number{left:5px}
+  #routes:has(.horizonIcon) .cert{right:5px}
+}
+@media(orientation:landscape) and (max-width:660px) and (max-height:365px){
+  #routes:has(.horizonIcon) .brief span{display:none}
+  #routes:has(.horizonIcon) strong{margin-bottom:6px}
+}

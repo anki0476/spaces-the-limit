@@ -67,6 +67,7 @@ function createDirector(F, transmit){
         if(plan.cue==='risk'&&t-(last.cut??0)>1)once('reserve',2)
         else if(plan.burnLeft<=.56)once('cut',3)
         else if(plan.burnLeft<2.48&&plan.burnLeft>1.94)once('cutSoon',1)
+        else if(plan.burnLeft>2.5&&plan.tiltDir&&plan.tiltDir!==steer)correction=plan.tiltDir>0?'pitchRight':'pitchLeft'
       }else{
         const err=F.pitchTarget(s.h)-s.pitch
         if(!s.power&&s.h>20)say('thrust',2,3)
@@ -163,7 +164,7 @@ if(typeof module!=='undefined')module.exports={createDirector}
 
 // Decode the two offline banks once, then play short slices
 // on the same audio clock as the engine and guidance tones.
-function createRadioMixer(ac,bus,fx,noise,bank){
+function createRadioMixer(ac,bus,fx,noise,bank,score,crowd=bus){
   let current=null,room=null,applause=null
   function decode(audio){
     const bytes=Uint8Array.from(atob(audio),c=>c.charCodeAt(0))
@@ -175,7 +176,20 @@ function createRadioMixer(ac,bus,fx,noise,bank){
   // The broadcast mics stay open and full range. The short reflections are
   // from the same room as the crowd. Keep the words centered for mono booths.
   const presenters=new Set(['liftoff','space','sep','jets','burning','recovered',
-                            'success1','success2','success3','success4'])
+                            'success1','success2','success3','success4','success5'])
+  // Recut the clean second phrases of four takes for the flyby. Offsets
+  // are local to their source clips and include the mixer's 45 ms handle.
+  function excerpt(id,from,to=bank.clips[id]?.[1]){
+    const clip=bank.clips[id]
+    return clip&&[clip[0]+from-.045,to-from+.045]
+  }
+  const flyby={
+    handoff5:excerpt('handoff2',.52,1.73),  // Telemetry locked.
+    horizonView:excerpt('space',1.07),     // Look at that view!
+    horizonLost:excerpt('impact',1.05),    // We lost the vehicle.
+    success5:excerpt('success1',.87),      // Oh, you brought her home!
+    signoff5:bank.clips.signoff1
+  }
   function boothMic(source,channel){
     const voice=source.connect(filter('highpass',103,-2))
       .connect(filter('peaking',2750,.78,2.3))
@@ -199,7 +213,48 @@ function createRadioMixer(ac,bus,fx,noise,bank){
     f.type=kind;f.frequency.value=hz;f.Q.value=q;f.gain.value=gain
     return f
   }
-  function transmission(source,channel,start,end,urgent){
+  // Packet flutter at Vesper. Keep a parallel, unmodulated speech band
+  // underneath the distorted link, particularly for short steering calls.
+  // The noise bursts use the same cancellable source as the radio hiss.
+  function damagedLink(source,channel,flutter,signal,air,start,end,loss,urgent){
+    const clear=ac.createGain(),echo=ac.createDelay(.08),returnLevel=ac.createGain()
+    clear.gain.value=(urgent?.47:.33)*loss
+    source.connect(filter('highpass',220,-2)).connect(filter('lowpass',4550,-1)).connect(clear).connect(channel)
+    echo.delayTime.value=.049
+    returnLevel.gain.value=.23*loss
+    signal.connect(echo).connect(filter('bandpass',1460,.65)).connect(returnLevel).connect(channel)
+    const cut=urgent?.79:1
+    const strength=loss*cut
+    const floor=(.048+.046*strength)*Math.sqrt(ac.sampleRate/24000)
+    const level=1-.16*loss
+    const delay=.003
+    flutter.delayTime.setValueAtTime(delay,start)
+    // Vary the delay instead of the sample rate. A command keeps its
+    // original duration even as its pitch lurches in and out of tune.
+    for(let t=start+.013;t<end;t+=.011+.017*Math.random()){
+      const jitter=(Math.random()-.5)*.00384+.00058*Math.sin((t-start)*53)
+      flutter.delayTime.linearRampToValueAtTime(delay+strength*jitter,t)
+    }
+    signal.gain.setValueAtTime(level,start)
+    air.gain.setValueAtTime(floor*3.3,start)
+    air.gain.exponentialRampToValueAtTime(floor,start+.043)
+    for(let t=start+.065;t<end-.119;t+=.054+Math.random()*(.091-.048*strength)){
+      const depth=(.52+.45*Math.random())*strength
+      const span=.012+Math.random()*.021
+      signal.gain.setValueAtTime(level,t)
+      signal.gain.linearRampToValueAtTime(level*(1-depth),t+.003)
+      signal.gain.linearRampToValueAtTime(level*(1-.68*depth),t+span)
+      signal.gain.linearRampToValueAtTime(level,t+span+.009)
+      // A double burst with independent timing, bracketing each dropout.
+      air.gain.setValueAtTime(floor,t)
+      air.gain.linearRampToValueAtTime(floor*(1+depth*7.3),t+.001)
+      air.gain.exponentialRampToValueAtTime(floor,t+.006)
+      air.gain.linearRampToValueAtTime(floor*(1+depth*4.5),t+span)
+      air.gain.exponentialRampToValueAtTime(floor,t+span+.008)
+    }
+    return floor
+  }
+  function transmission(source,channel,start,end,urgent,loss){
     const mic=ac.createWaveShaper()
     mic.curve=curve;mic.oversample='2x'
     const flutter=ac.createDelay(.01),signal=ac.createGain()
@@ -208,29 +263,34 @@ function createRadioMixer(ac,bus,fx,noise,bank){
       .connect(mic).connect(flutter).connect(signal).connect(receiver)
     receiver.connect(filter('peaking',1040,1.8,2.7))
       .connect(filter('lowpass',3330,-1)).connect(filter('lowpass',3140,-2)).connect(channel)
-    // Change propagation delay by fractions of a millisecond. Unlike changing
-    // playbackRate this keeps the countdown and short cutoffs on the same clock.
-    flutter.delayTime.setValueAtTime(.002,start)
-    for(let t=start+.023;t<end;t+=.017+Math.random()*.019){
-      flutter.delayTime.linearRampToValueAtTime(.002+(Math.random()-.5)*.00056,t)
-    }
     const hiss=ac.createBufferSource(),air=ac.createGain()
     hiss.buffer=noise;hiss.loop=true
     hiss.connect(filter('bandpass',2020,.71)).connect(air).connect(receiver)
-    const floor=.048*Math.sqrt(ac.sampleRate/24000)
-    air.gain.setValueAtTime(floor*3.7,start)
-    air.gain.exponentialRampToValueAtTime(floor,start+.052)
-    // Scattered, short signal dips with a little crackle in each gap.
-    // A short warning must never lose the consonant that tells you what to do.
-    signal.gain.setValueAtTime(1,start)
-    for(let t=start+.15+Math.random()*.11;t<end-.12;t+=.15+Math.random()*.26){
-      const depth=(urgent?.10:.19)+Math.random()*(urgent?.12:.23)
-      signal.gain.linearRampToValueAtTime(1,t)
-      signal.gain.linearRampToValueAtTime(1-depth,t+.006)
-      signal.gain.linearRampToValueAtTime(.93+Math.random()*.12,t+.026)
-      air.gain.linearRampToValueAtTime(floor,t)
-      air.gain.linearRampToValueAtTime(floor*(1+depth*4),t+.004)
-      air.gain.linearRampToValueAtTime(floor,t+.022)
+    let floor
+    if(loss>0){
+      floor=damagedLink(source,channel,flutter,signal,air,start,end,loss,urgent)
+    }else{
+      // Change propagation delay by fractions of a millisecond. Unlike changing
+      // playbackRate this keeps the countdown and short cutoffs on the same clock.
+      flutter.delayTime.setValueAtTime(.002,start)
+      for(let t=start+.023;t<end;t+=.017+Math.random()*.019){
+        flutter.delayTime.linearRampToValueAtTime(.002+(Math.random()-.5)*.00056,t)
+      }
+      floor=.048*Math.sqrt(ac.sampleRate/24000)
+      air.gain.setValueAtTime(floor*3.7,start)
+      air.gain.exponentialRampToValueAtTime(floor,start+.052)
+      // Scattered, short signal dips with a little crackle in each gap.
+      // A short warning must never lose the consonant that tells you what to do.
+      signal.gain.setValueAtTime(1,start)
+      for(let t=start+.15+Math.random()*.11;t<end-.12;t+=.15+Math.random()*.26){
+        const depth=(urgent?.10:.19)+Math.random()*(urgent?.12:.23)
+        signal.gain.linearRampToValueAtTime(1,t)
+        signal.gain.linearRampToValueAtTime(1-depth,t+.006)
+        signal.gain.linearRampToValueAtTime(.93+Math.random()*.12,t+.026)
+        air.gain.linearRampToValueAtTime(floor,t)
+        air.gain.linearRampToValueAtTime(floor*(1+depth*4),t+.004)
+        air.gain.linearRampToValueAtTime(floor,t+.022)
+      }
     }
     air.gain.linearRampToValueAtTime(floor,end-.066)
     air.gain.linearRampToValueAtTime(floor*3.16,end-.047)
@@ -248,7 +308,7 @@ function createRadioMixer(ac,bus,fx,noise,bank){
     const time=start+({liftoff:.43,sep:.42,jets:0,burning:.07,recovered:.16,success:.17})[name]
     const source=ac.createBufferSource(),level=ac.createGain()
     source.buffer=applause
-    source.connect(level).connect(bus)
+    source.connect(level).connect(crowd)
     const [under,open]={jets:[.32,.49],burning:[.44,.74],success:[.94,1.52]}[name]||[.78,1.32]
     level.gain.setValueAtTime(under,time)
     level.gain.setTargetAtTime(open,end-.14,.095)
@@ -284,9 +344,10 @@ function createRadioMixer(ac,bus,fx,noise,bank){
     }
     fx.gain.cancelScheduledValues(t)
     fx.gain.setTargetAtTime(1,t,.09)
+    score?.clearSpeech()
   }
-  function play(id,priority=0){
-    const clip=bank.clips[id]
+  function play(id,priority=0,loss=0){
+    const clip=bank.clips[id]||flyby[id]
     if(!clip)return false
     // One voice at a time. Routine reports never cut off an instruction.
     if(current&&priority<4&&(priority<2||priority<=current.priority&&priority!==3))return false
@@ -303,7 +364,7 @@ function createRadioMixer(ac,bus,fx,noise,bank){
         channel.connect(bus)
         const voice={source,channel}
         if(live)boothMic(source,channel)
-        else voice.hiss=transmission(source,channel,time,end,priority>=3)
+        else voice.hiss=transmission(source,channel,time,end,priority>=3,loss)
         call.voices.add(voice)
         source.onended=()=>{
           channel.disconnect()
@@ -311,13 +372,14 @@ function createRadioMixer(ac,bus,fx,noise,bank){
           if(current===call&&!call.voices.size)current=null
         }
         source.start(time,offset+.045,duration)
+        score?.speech(time,end)
         return end
       }
       const start=ac.currentTime+.012
       const end=speak(clip,start,presenters.has(id))
       // A quiet technical confirmation as the camera pulls wide. Schedule on
       // the audio clock so a retry can cancel the voice AND the receiver noise.
-      const closing=id.startsWith('success')&&bank.clips['signoff'+id.slice(-1)]
+      const closing=id.startsWith('success')&&(bank.clips['signoff'+id.slice(-1)]||flyby['signoff'+id.slice(-1)])
       const signoff=closing&&Math.max(start+4.7,end+1.18)
       if(closing)speak(closing,signoff,false)
       fx.gain.cancelScheduledValues(start)

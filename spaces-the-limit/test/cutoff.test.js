@@ -2,7 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const F=require('../physics.js')
 const {DT,soloBrake:brake}=F
-const steer=s=>Math.abs(s.x+s.vx*.58)>1?-Math.sign(s.x+s.vx*.58):0
+const steer=s=>s.phase==='ascent'?Math.sign(F.climbTarget(s.time+DT)-s.pitch):Math.abs(s.x+s.vx*.58)>1?-Math.sign(s.x+s.vx*.58):0
 function climb(ticks){
   const s=F.make(1)
   for(let i=0;i<ticks;i++)F.step(s,true,steer(s))

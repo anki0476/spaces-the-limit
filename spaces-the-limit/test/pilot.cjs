@@ -12,6 +12,7 @@ function pilot(s,frame,last,seconds){
      command.burn=true
    }
  }
+ if(p==='staging')command.burn=s.stageTime+Flight.DT>=Flight.splitWindow.center
  if(p==='recovered')command.burn=frame-last>12
  if(p==='injection'||p==='transfer'){
    const {lead,final,brakeIn,track}=Flight.routeInfo(s)
@@ -23,7 +24,11 @@ function pilot(s,frame,last,seconds){
    if(s.mission===1)command.burn=Flight.altitudePlan(s).tapIn===0
    else if(frame-last>=15&&s.h<=Flight.zone(s)&&s.vy<-(dock?.55:earth?3.8:s.body==='mars'?3.5:2.5))command.burn=true
  }
- if(p==='return'||earth&&s.mission===1&&['ascent','coast','entry'].includes(p)){
+ if(p==='ascent'&&s.mission===1){
+   const error=Flight.climbTarget(s.time)-s.pitch
+   command.dir=Math.abs(error)>.45?Math.sign(error):0
+ }
+ if(p==='return'||earth&&s.mission===1&&['coast','entry'].includes(p)){
   if(earth)command.dir=Math.abs(s.x+s.vx*.58)>1?-Math.sign(s.x+s.vx*.58):0
   else if(s.body==='mars')command.dir=Math.abs(s.x+s.vx*1.07)>.56?-Math.sign(s.x+s.vx*1.07):0
   else {

@@ -1,0 +1,87 @@
+.deepSpace #burn{min-width:0}
+#rescueClock{display:none}
+.deepSpace:not(.selecting) #rescueClock:not([hidden]){
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 12px;
+  position:absolute;z-index:1;pointer-events:none;
+  top:calc(var(--top) + var(--tool) + 1.35vh + 2.35em);left:var(--edge);
+  width:clamp(154px,14.3vw,220px);color:#8affed;
+  font-size:var(--caption);text-transform:uppercase;font-weight:750;letter-spacing:.105em
+}
+#rescueClock b{font:700 1.55em/1 var(--digits);letter-spacing:0}
+#rescueClock div{grid-column:1/-1;height:3px;background:#081829a8;box-shadow:0 1px 6px #03132980}
+#rescueClock i{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(var(--left))}
+#rescueClock.warning{color:#ffbe6a!important}
+#rescueClock.urgent{color:#ff9079!important}
+@media(max-width:700px){
+  .deepSpace:not(.selecting) #rescueClock:not([hidden]){top:calc(var(--top) + var(--tool) + 1.4vh);left:auto;right:var(--edge);width:min(42vw,168px);gap:4px 5px}
+  #rescueClock b{font-size:1.26em}
+}
+.deepSpace #bar{transition:none}
+.deepSpace .tank::before{content:"";position:absolute;left:var(--horizonNeed);top:-3px;bottom:-3px;border-left:2px solid #ffc26e;z-index:1;box-shadow:0 0 3px #071628}
+.deepSpace.canCoast .tank::before{display:none}
+.deepSpace.returned .tank::before,.deepSpace.returned .side{display:none}
+.deepSpace.returned #burn{background:#ffc076;color:#08172c;border:none;text-shadow:none}
+.deepSpace.returned .notice{margin-bottom:10px}
+.deepSpace.returned .rewards{margin-top:8px}
+@media(min-width:801px),(orientation:landscape) and (max-height:600px){
+  #routes:has(.horizonIcon){grid-template-columns:repeat(5,minmax(0,1fr));gap:1.06vw}
+  #routes:has(.horizonIcon) .brief{padding-inline:clamp(10px,1.12vw,22px)}
+  #routes:has(.horizonIcon) strong{font-size:clamp(15px,1.54vw,27px)}
+}
+@media(max-width:800px) and (min-height:601px),(max-width:800px) and (orientation:portrait){
+  .route[data-mission="5"]{grid-column:1/-1;display:grid;grid-template-columns:35% auto}
+  #routes .route[data-mission="5"] .cover{height:100%;min-height:96px}
+}
+#routes .horizonIcon{
+  display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse at 45% 55%,#58263b,#100e22 60%,#050916)
+}
+.horizonIcon i{
+  position:relative;display:block;width:31%;aspect-ratio:1;transform:rotate(-13deg);
+  border-radius:50%;background:#010207;border:1.5px solid #fff0bc;
+  box-shadow:0 0 5px 1px #ffb765,0 0 0 3px #92362c,0 0 0 5px #ffd18a,0 0 5px 7px #ff953b,0 0 12px 10px #ec511f77
+}
+.horizonIcon i::after{
+  content:"";position:absolute;left:-95%;top:31%;width:290%;height:41%;
+  box-sizing:border-box;clip-path:polygon(0 0,29% 0,33% 53%,68% 53%,71% 0,100% 0,100% 100%,0 100%);
+  border-radius:50%;border:3px solid #fff8c9;box-shadow:0 1px 2px 2px #ffb64f,0 1px 4px 5px #ff6423,0 3px 8px 7px #cb3f1566
+}
+#horizonRadio,.deepSpace :is(#dusk,#explore){display:none}
+.deepSpace:not(.selecting) #horizonRadio:not([hidden]){
+  position:absolute;top:calc(var(--top) + var(--tool) + 1.6vh);right:var(--edge);display:block;
+  font:600 var(--size)/1.4 var(--mono);text-shadow:0 1px 5px #03060f;z-index:1
+}
+#horizonRadio{max-width:min(38vw,370px);text-align:right;text-wrap:balance}
+#horizonRadio.mira::before{content:'MIRA';color:#ffcb85}
+@media(max-width:700px){#horizonRadio{max-width:89vw}}
+#horizonRadio::before{content:'COMMS';color:#8deded;letter-spacing:.14em;font-size:.78em;margin-right:.83em}
+.deepSpace :is(#drift,#telemetry){font-variant-numeric:tabular-nums}
+.deepSpace #drift{color:#9ef6ec}
+.deepSpace #burn.escapeBurn{background:#ffba65;color:#091629;border-color:#ffce8c;text-shadow:none}
+.deepSpace #burn.escapeBurn:active,.deepSpace #burn.escapeBurn.held{background:white}
+.deepSpace #burn.nitro{background:#7c32c8;color:white;border-color:#e7bcff;box-shadow:0 0 22px #ac48ff99}
+.deepSpace .notice{text-shadow:0 1px 7px #000b}
+.deepSpace.closing .deck{visibility:hidden}
+.deepSpace.prejump .deck .readings,.deepSpace.prejump .systems,.deepSpace.prejump .side{display:none}
+.deepSpace.prejump .deck{display:flex;justify-content:center}
+.deepSpace.prejump .command{width:min(90vw,490px)}
+.deepSpace.prejump .controls{justify-content:center}
+.deepSpace.prejump #burn{background:#8affed;color:#041528;text-shadow:none;border:none}
+.deepSpace.jumping #burn{background:#0f2139aa;border:1px solid #ffffff77;color:white;width:max-content;padding-inline:16px}
+.deepSpace.jumping .notice{margin-bottom:1.35vh}
+.deepSpace.jumping .controls{height:clamp(35px,5vh,45px)}
+.deepSpace.captured header,.deepSpace.captured .flight-status{opacity:.42}
+.deepSpace #hint{font-variant-numeric:tabular-nums}
+@media(max-width:700px) and (min-height:501px), (max-width:525px){
+  .deepSpace:not(.selecting) #horizonRadio:not([hidden]){top:calc(var(--top) + var(--tool) + 5vh)}
+  .deepSpace #telemetry{font-size:.94em}
+  .deepSpace .deck{row-gap:1.45vh}
+  .deepSpace .notice{margin-bottom:1.1vh}
+  .deepSpace .controls{height:min(6.5vh,54px)}
+  .deepSpace #hint{margin-top:.25em;font-size:.95em}
+}
+@media(max-height:540px){
+  .deepSpace .notice{margin-bottom:6px}
+  .deepSpace #hint{font-size:11px;margin-top:3px}
+  .deepSpace .controls{height:clamp(30px,8.5vh,42px)}
+}

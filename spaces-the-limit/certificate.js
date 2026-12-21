@@ -15,7 +15,8 @@ export function certificates(ship){
     record={model,name,country,mission:s.mission,body:s.body,number:number(),
       date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),
       peak:s.mission===1?s.score:s.peak,speed:Math.abs(s.vy),error:Math.abs(s.x),
-      fuel:100*s.fuel/s.cap,time:s.time,rank:event?.rank,beat:!!event?.challenge&&s.score>event.challenge.score}
+      fuel:100*s.fuel/s.cap,time:s.time,rank:event?.rank,beat:!!event?.challenge&&
+        (s.mission===1?s.score>event.challenge.score:Math.round(s.time*100)/100<event.challenge.score)}
   }
   function controls(mode='ready',message=''){
     const live=mode==='live',waiting=mode==='waiting',busy=live||waiting

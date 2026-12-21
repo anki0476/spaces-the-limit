@@ -124,7 +124,11 @@ export function earthFlight(world,art){
     // to fall through the frame as the view opens onto the day side.
     const dip=Math.acos(R/range)
     const turn=(dip-.465)*ease(dip,.465,.76)
+    // Keep the surface moving beneath the stack after the ascent clock
+    // drops to real time. Tangential speed survives engine cutoff.
+    const downrange=s.cutoffTime==null?0:s.orbitalSpeed*(s.time-s.cutoffTime)
     const east=s.mission===1?0:.62*(1-Math.exp(-up/103000))
+      +.14*(1-Math.exp(-downrange/9200))*ease(h,46000,99000)
     tilt.setFromAxisAngle(axis,turn)
     frame.quaternion.copy(tilt)
     frame.rotateZ(east)
@@ -162,7 +166,7 @@ export function earthFlight(world,art){
 
 // Match the last tracking frame exactly, then swing up and around the
 // stack. The player's pitch is visible throughout the steering window.
-export function ascentCamera(s,base,frame,x=0,track=0){
+export function ascentCamera(s,base,frame,x=0,track=0,aspect=1){
   const h=s.h,dt=sinceSplit(s)
   const initial=through(h,54,548)
   const bank=through(h,520,24300)
@@ -185,5 +189,21 @@ export function ascentCamera(s,base,frame,x=0,track=0){
     const wide=space*(1-.25*sweep*sweep)
     frame(x+.45*wide,base+aim+.52*wide,height+6.6*wide,4.7+2.01*initial+3*wide,
       pitch+.109*space+.029*sweep,39+6*initial-5*orbit+3*wide,yaw+.19*sweep+.092*orbit)
-  }else frame(2.25*reveal,base+aim,height,4.7+2.01*initial+4.9*reveal,pitch,39+6*initial-5*orbit,yaw)
+    return
+  }
+  // Give the nose room before cutoff, then let the stack overtake the
+  // tracking camera. The ordinary altitude mapping is nearly flat at
+  // 100 km. Use metres travelled along both axes in this closer view.
+  const lead=ease(h,52000,99000)*(1-ease(dt,0,2.3))
+  // Before cutoff, estimate time to 100 km on the accelerated launch
+  // clock. Blend into the actual coast without a step in camera speed.
+  const beforeCutoff=s.cutoffTime==null
+  const seconds=beforeCutoff?1.2*Math.tanh((h-100000)/Math.max(1,1.2*s.vy*s.warp)):s.time-s.cutoffTime
+  const rise=beforeCutoff?s.vy*seconds:h-s.cutoffHeight
+  const across=s.orbitalSpeed*seconds
+  const horizontal=lead*Math.min(1,aspect)*2.6*Math.tanh((across-2150)/5100)
+  const vertical=lead*1.65*Math.tanh((rise-1550)/4900)
+  const sweep=lead*Math.tanh(across/7600)
+  frame(2.25*reveal-horizontal,base+aim-vertical,height,
+    4.7+2.01*initial+4.9*reveal+lead*2.95,pitch-.092*sweep,39+6*initial-5*orbit,yaw-.245*sweep)
 }

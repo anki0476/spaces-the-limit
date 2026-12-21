@@ -3,6 +3,7 @@ import {firmament} from 'firmament'
 import {planet} from 'planets'
 import {station} from 'orbital-hardware'
 import {model} from 'hardware'
+import {singularity} from 'singularity'
 
 // Use the flight meshes and the existing WebGL canvas. Only the orbital poses
 // belong to the menu, so looking around never moves a paused spacecraft.
@@ -15,7 +16,8 @@ export function missionView(camera,render,still){
   rim.position.set(2,-2,-4)
   scene.add(sun,rim,new T.HemisphereLight(0xd7eaff,0x8796b9,1.64))
 
-  let iss,site,time=0,age=0
+  let iss,site,time=0,age=0,blackHole
+  const deepSpace=new T.Scene()
   const distance=46,half=Math.tan(14*Math.PI/180)
   const heading=document.querySelector('#routePage h2')
   const cards=document.getElementById('routes')
@@ -45,6 +47,15 @@ export function missionView(camera,render,still){
     }
     if(!still){time+=dt;age+=dt}
     const approach=still?0:Math.exp(-age*7)
+    if(site==='horizon'){
+      blackHole??=singularity(deepSpace)
+      blackHole(time,innerWidth/innerHeight,x/innerWidth,y/innerHeight,
+        Math.min(diameter*.257,span*.166)*(1-.067*approach)/innerHeight)
+      camera.far=3800
+      camera.updateProjectionMatrix()
+      render(deepSpace,46,0,1)
+      return
+    }
     const orbit=site==='iss'
     const body=orbit?'earth':site
     if(!globes.has(body))globes.set(body,planet(scene,body))

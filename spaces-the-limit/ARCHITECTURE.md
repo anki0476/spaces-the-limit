@@ -12,7 +12,7 @@ flowchart TD
     Sim -->|"Flight state"| View
     Sim -->|"Successful mission"| Card["Optional PNG certificate"]
     Sim -->|"Booth telemetry"| Feed["BroadcastChannel"]
-    Sim -->|"Safe booth Altitude Run"| Board["Daily standings"]
+    Sim -->|"Successful booth flight"| Board["Daily standings by mission"]
     Board -->|"Local records"| Display["Spectator window"]
     Feed -->|"Live updates"| Display
     classDef flight fill:#133354,color:#fff,stroke:#579dd1
@@ -26,7 +26,7 @@ flowchart TD
 1. **Forecast.** During ascent, [the guidance code](physics.js) coasts a copy of the current state to predict the peak. It uses that height to estimate the braking altitude and fuel reserve. The pilot decides when to cut thrust.
 2. **Flight.** [The game loop](game.js) accumulates elapsed time and steps the simulation in 1/120-second increments. A brake tap fires for 36 ticks, or 300 ms. [The renderer](play.js) maps altitude to scene scale and selects cameras independently of the scoring rules. All seven rocket designs use the same physics.
 3. **Replay.** [The recorder](race.js) saves a command per tick. [The decoder](race-data.js) reruns those commands to validate a complete flight. The next booth pilot can race the previous pilot’s last completed Altitude Run, even a crash. Only the live pilot can score.
-4. **Ranking.** [Daily standings](standings.js) keep each pilot session’s best safe altitude. Ties favor a smaller pad offset, then a lower touchdown speed. Duplicate flight IDs cannot post twice.
+4. **Ranking.** [Daily standings](standings.js) store one best result per pilot session and mission. The original altitude key still sorts by safe peak, then pad offset and touchdown speed. Each time trial has its own key and ranks the full ignition-to-finish clock rounded to hundredths, including checkpoint retries. Equal times share a rank. Duplicate flight IDs cannot post twice.
 
 ## Offline operation and privacy
 

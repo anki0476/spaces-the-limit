@@ -1,11 +1,21 @@
 /* Booth entry points */
 .tools #openBoard{width:auto;gap:.6em;padding:0 1.06em;border-radius:2em;font-size:clamp(12px,.98vw,17px);font-weight:600}
 #openBoard svg{width:1.58em;color:var(--gold)}
-#boothPad #dailyRecord{
+#boothPad :is(#dailyRecord,#missionGoal){
   width:100%;height:auto;border-inline:0;border-radius:0;background:none;font:inherit;text-shadow:inherit
 }
-#boothPad #dailyRecord .targetArrow{width:1em;color:#cfefef}
-#dailyRecord:hover .targetArrow{transform:translateX(3px)}
+#boothPad :is(#dailyRecord,#missionGoal) .targetArrow{width:1em;color:#cfefef}
+:is(#dailyRecord,#missionGoal):hover .targetArrow{transform:translateX(3px)}
+#splitMeter{
+  position:relative;width:min(76%,360px);height:12px;margin:1em auto;
+  background:repeating-linear-gradient(90deg,#e5f8ff88 0 1px,transparent 1px 5%) #071630bf;
+  box-shadow:0 0 0 1px #bfedff66,0 3px 15px #0008;border-radius:2px
+}
+#splitMeter::before,#splitMeter::after,#splitMeter i{content:"";position:absolute;inset:0 auto 0 var(--target,50%);transform:translateX(-50%)}
+#splitMeter::before{width:var(--zone);background:#63e6dd;box-shadow:0 0 16px #42f9e988}
+#splitMeter::after{width:2px;background:#063645}
+#splitMeter i{left:var(--cursor);width:4px;top:-5px;bottom:-5px;z-index:1;background:#ffb35a;box-shadow:0 0 4px #000;border-radius:1px}
+#splitMeter.aligned i{background:white;box-shadow:0 0 14px white}
 #rankLink{
   margin:.88em auto 0;min-height:36px;height:auto;padding:.56em 1em;
   border:1px solid #e8ba797d;background:#041527ad;border-radius:2em;
@@ -17,7 +27,7 @@
   .tools #openBoard{width:var(--tool);padding:0}
   #openBoard span{display:none}
   #openBoard svg{width:62%}
-  #boothPad #dailyRecord{gap:.4em}
+  #boothPad :is(#dailyRecord,#missionGoal){gap:.4em}
 }
 
 /* Daily standings */
@@ -82,6 +92,15 @@
 }
 #lbScroll,#lbDetail{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#607e9d transparent}
 #lbScroll{scroll-padding-top:42px}
+#lbModes{display:flex;flex:none;align-self:center;gap:clamp(3px,1vw,18px);margin:0 auto 1vh;max-width:100%;border-bottom:1px solid #b4d8f939}
+.showPilot #lbModes{display:none}
+#leaderboard #lbModes button{
+  padding:.52em clamp(6px,1.5vw,24px);min-width:0;line-height:1.2;color:#bbcee3;
+  border-bottom:2px solid transparent;font:700 clamp(11px,1.05vw,17px) var(--mono);letter-spacing:.03em
+}
+#leaderboard #lbModes button:hover{color:white}
+#leaderboard #lbModes button[aria-pressed=true]{border-color:var(--ice);color:var(--ice);background:linear-gradient(0deg,#74f9ec1c,transparent)}
+@media(max-width:380px){#leaderboard #lbModes button{padding-inline:5px;font-size:10px}}
 #lbStage{
   margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
   width:min(var(--boardWidth),112vh);position:relative

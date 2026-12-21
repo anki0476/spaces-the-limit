@@ -244,8 +244,11 @@ export function ascentFx(vessel,spill){
   const smooth=T.MathUtils.smoothstep
   return function update(s,t,pulse,relight=0){
     const releasing=s?.phase==='separation'&&s.stageTime<.69
+    // Let the last exhaust dissipate while the stack coasts. The engine
+    // cuts off immediately in the simulation, including on an early split.
+    const tail=s?.cutoffTime!=null?1-smooth(s.time-s.cutoffTime,0,.32):0
     trim.visible=!!s&&Math.max(Math.abs(pulse.upper),Math.abs(pulse.lower))>.005
-    fx.visible=trim.visible||!!s&&(s.phase==='ascent'||s.phase==='entry'||releasing)
+    fx.visible=trim.visible||!!s&&(s.phase==='ascent'||s.phase==='entry'||releasing||tail>0)
     if(!fx.visible)return
     const climbing=s.phase==='ascent'
     const engines=vessel.userData.engines??original
@@ -254,7 +257,7 @@ export function ascentFx(vessel,spill){
     const speed=Math.hypot(s.vy,s.orbitalSpeed||0)
     const sound=340-.0039*Math.min(11000,s.h)
     const mach=speed/sound
-    const throttle=climbing?s.power:relight
+    const throttle=climbing?s.power:Math.max(tail,relight)
     uniforms.relight.value=relight
     jets.count=relight?throats.count:engines.length
     throats.visible=relight>0
@@ -277,7 +280,7 @@ export function ascentFx(vessel,spill){
     uniforms.lateral.value=(pulse.upper+pulse.lower)*.5
     uniforms.slipstream.value=-.32*Math.tanh(s.vy/56)*Math.sqrt(pressure)
     jets.visible=throttle>0
-    wake.visible=climbing&&throttle>0
+    wake.visible=(climbing||tail>0)&&throttle>0
     cone.visible=mist>.001
     shield.visible=heat>.001
     // The manual landing flame owns the light during the final approach.

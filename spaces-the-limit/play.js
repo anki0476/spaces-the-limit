@@ -15,10 +15,13 @@ import {missionView} from 'mission-view'
 import {createRollout,duration} from 'rollout'
 import {hangar} from 'hangar'
 import {createBooth} from 'booth'
+import {clockTime} from 'standings'
 import {debrief} from 'debrief'
 import {flightRace} from 'race'
 import {certificates} from 'certificate'
 import {makeScene} from 'orbit'
+import {makeHorizon} from 'horizon'
+import {makeHorizonAudio} from 'horizon-audio'
 
 // Map the original flight to a tabletop scene. Keep the last few metres
 // easy to read while compressing distant altitudes to keep the pad in view.
@@ -119,6 +122,7 @@ export function play({renderer,camera,world,art,light,render,dark}){
     return scenes.get(site)
   }
   const overlay=$('world'),ctx=overlay.getContext('2d')
+  const horizon=makeHorizon(camera,render,ctx)
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
   const opening=titleView({world,camera,art,renderer,render,light,still})
   let lastTitle=-100,exitFlight,preview,lastSite,lastInspect=false,lastCount=0
@@ -248,6 +252,17 @@ export function play({renderer,camera,world,art,light,render,dark}){
   function draw(s,dt,launching,countdown=0){
     if(!dirty&&dt===0&&night===+dark)return
     lastCount=null // Always repaint the booth pad when a cinematic countdown is canceled.
+    if(s.horizon){
+      opening.leave(night)
+      exitFlight?.leave(night)
+      race.hide()
+      showEngines({...s,power:s.horizon.power||+s.horizon.burn,rcs:s.horizon.steer},art.ship,null,0,false)
+      horizon.draw(s.horizon,dt,Scene.cinematics&&!still)
+      $('status').hidden=true
+      document.body.dataset.ready='yes'
+      dirty=false
+      return
+    }
     const cinema=Scene.cinematics,solo=s.mission===1,remote=s.body!=='earth',dock=s.body==='iss'
     const counting=cinema&&s.phase==='ready'&&countdown>0
     const rangeShot=counting&&countdown<1
@@ -255,11 +270,11 @@ export function play({renderer,camera,world,art,light,render,dark}){
     if(s.phase==='ready'&&dirty&&!exitFlight)idle(prepareExit)
     const handoff=s.phase==='handoff'&&cinema&&!still
     const arrival=remote&&!dock?entryTime(s):0
-    const climbing=!remote&&(['ascent','separation','coast','entry'].includes(s.phase)||s.phase==='done'&&s.h>1)
+    const climbing=!remote&&(['ascent','staging','separation','coast','entry'].includes(s.phase)||s.phase==='done'&&s.h>1)
     const flight=remote?destination('space'):null
     const air=climbing||counting&&!rangeShot
     camera.far=flight||air?3800:360
-    xScale=remote&&!dock&&!handoff?1.88/Flight.planets[s.body].limit:.25
+    xScale=remote&&!dock&&!handoff&&s.mission!==5?1.88/Flight.planets[s.body].limit:.25
     // Follow the vehicle as the terrain recedes. Drift is in pad metres,
     // so it occupies less of the view at altitude, exactly like the base.
     const x=xScale*(handoff?s.recoveryX||0:s.x)*(solo?1-ease(s.h,180,3200):1)
@@ -335,7 +350,7 @@ export function play({renderer,camera,world,art,light,render,dark}){
       shot=touchdownCamera(camera,s,x,art.ship,height,cinema&&!still)
       distance=shot.distance
     }else if(climbing&&!shot){
-      ascentCamera(s,deck+y,frame,x,cinema&&attitude?attitude.track:0)
+      ascentCamera(s,deck+y,frame,x,cinema&&attitude?attitude.track:0,camera.aspect)
       if(s.phase==='entry'&&s.h<430){
         // Ease onto the physical camera mount before manual recovery begins.
         const above=camera.clone(),u=ease(s.h,180,430),far=distance
@@ -455,7 +470,8 @@ export function play({renderer,camera,world,art,light,render,dark}){
     },
     leave(){carrier?.leave();dirty=true}
   }
-  window.Scene={canvas:renderer.domElement,draw,title,resize,rollout,booth,debrief,race,trackerPower,certificate:certificates(art.ship),hangar:hangar(art.ship,renderer,booth),reset:()=>{dirty=true}}
+  window.Scene={canvas:renderer.domElement,draw,title,resize,rollout,booth,clockTime,debrief,race,trackerPower,certificate:certificates(art.ship),hangar:hangar(art.ship,renderer,booth),reset:()=>{dirty=true}}
+  Object.assign(window.Scene,{horizon,horizonAudio:makeHorizonAudio()})
   const script=document.createElement('script')
   script.textContent=$('flight-code').textContent
   document.body.append(script)

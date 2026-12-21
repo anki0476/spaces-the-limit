@@ -295,7 +295,7 @@ async function test(browser){
   assert.ok(completed,'Mission did not finish')
  }
  await key.press('Escape');await step();await page.locator('#startGame').click()
- assert.equal(await page.textContent('#progress'),'4 / 4 complete')
+ assert.equal(await page.textContent('#progress'),'4 / 5 complete')
  assert.ok(await page.evaluate(()=>records.length===1&&records[0]>Flight.KARMAN))
  assert.deepEqual(errors,[])
  await shot('records')

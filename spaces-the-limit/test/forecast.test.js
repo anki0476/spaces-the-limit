@@ -21,7 +21,8 @@ test('HUD agrees with the complete forecast through short, nominal and over-budg
 
 test('the first unsafe reserve tick still rounds to the same two percentages',()=>{
   const s=Flight.make(),cut=Math.round(Flight.hudPlan(s).burnLeft/Flight.DT)
-  for(let i=0;i<cut;i++)Flight.step(s,true,0)
+  const {pilot}=require('./pilot.cjs')
+  for(let i=0;i<cut;i++)Flight.step(s,true,pilot(s,i,0,12).dir)
   assert.equal(Flight.hudPlan(s).cue,'release')
   Flight.step(s,true,0)
   const {cue,margin,reserve}=Flight.hudPlan(s)

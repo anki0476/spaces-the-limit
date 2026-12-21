@@ -54,9 +54,9 @@ export function drive(c){
 }
 const plumeGeometry=new T.CylinderGeometry(1,1,1,20,22,true)
 export function jet(root,scale){
-  const phase={value:0}
+  const phase={value:0},nitro={value:0}
   const m=new T.ShaderMaterial({
-    uniforms:{phase},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    uniforms:{phase,nitro},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
     vertexShader:`
       uniform float phase;
       varying float u;
@@ -74,20 +74,24 @@ export function jet(root,scale){
     fragmentShader:`
       uniform float phase;
       varying float u,edge;
+      uniform float nitro;
       void main(){
         float cell=.25+.75*pow(.5+.5*sin(24.*u-phase*9.),2.);
         vec3 flame=mix(vec3(.007,.207,1.7),vec3(.11,1.21,2.35),cell*(1.-u));
         flame+=vec3(1.8,2.,1.34)*exp(-u*6.);
+        flame=mix(flame,vec3(.65,.025,3.6)*(.88+cell)+vec3(1.6,.94,2.)*exp(-u*10.),nitro);
         gl_FragColor=vec4(flame,(.25+edge*.39)*(1.-smoothstep(.0,1.,u)));
       }`
   })
   m.forceSinglePass=true
   const g=live(root,plumeGeometry,m,0,0,0)
   g.frustumCulled=false;g.renderOrder=5
-  return (power,t)=>{
+  return (power,t,boost=false)=>{
     g.visible=power>0
+    nitro.value=boost?1:0
     phase.value=t
-    g.scale.set(scale,scale*(.954+.046*Math.sin(86*t))*power,scale)
+    const width=scale*(boost?1.45:1)
+    g.scale.set(width,scale*(.954+.046*Math.sin(86*t))*power*(boost?1.8:1),width)
   }
 }
 
@@ -162,7 +166,7 @@ export function journey(scene,station){
   return (s,t,x,y,night=0)=>{
     const dock=s.mission===3
     const bridge=dock?(s.phase==='approach'?ease(s.stageTime,0,Flight.entryDuration(s)):+(s.arrived||s.phase==='done'&&s.success)):entryTime(s)
-    const showGates=!bridge
+    const showGates=!bridge&&s.mission!==5
     earth.userData.animate(t)
     earth.visible=true
     lunar.visible=!dock;capsule.visible=dock
@@ -179,13 +183,13 @@ export function journey(scene,station){
     rcs(false,t);engine(false,t);reverse.forEach(fn=>fn(false,t))
     // Follow the craft, keeping the origin close to it even at high speed.
     const p=s.progress||0, side=s.side||0
-    const info=Number.isFinite(s.progress)?Flight.routeInfo(s):null
+    const info=s.mission!==5&&Number.isFinite(s.progress)?Flight.routeInfo(s):null
     const left=Math.max(0,info?.left||0)
     port.position.y=0;port.rotation.z=0
     const pose=dock?bridge:ease(bridge,.09,.505)
     const travel=1-pose
     const distance=left*.78
-    earth.rotation.set(-.68,-.32+.022*t+p*.0058,-.19)
+    earth.rotation.set(-.68,-.32+.022*(s.mission===5?s.stageTime-2.8:t)+p*.0058,-.19)
     if(dock){
       earth.scale.setScalar(41)
       earth.position.set(-4,-44,-34)
@@ -196,9 +200,12 @@ export function journey(scene,station){
       earth.scale.setScalar(41-29*depart)
       earth.position.set(-7-21*depart,-44+31*depart,-34+58*depart)
       earth.visible=depart<.99
-      const site=targets[s.body]??=landingSite(scene,s.body)
-      site.terrain.visible=true
-      site.place(s,t,frame,x,y,left)
+      if(s.mission===5)frame.position.set(0,0,0)
+      else{
+        const site=targets[s.body]??=landingSite(scene,s.body)
+        site.terrain.visible=true
+        site.place(s,t,frame,x,y,left)
+      }
     }
     if(showGates){
       const marks=info.track.marks

@@ -1,0 +1,354 @@
+import * as T from 'three'
+import {group,mat,canvasTexture} from 'kit'
+import {pi,tau} from 'studio'
+import {white,steel,ink,flame,lamp,mint} from 'forms'
+import {model} from 'hardware'
+import {lander} from 'vessels'
+import {drive,jet} from 'journey'
+import {photovoltaic} from 'orbital-hardware'
+import {rescueSite,remainingRadius} from 'nix'
+import {makeBreakup} from 'tidal'
+
+const {smoothstep:ease,lerp}=T.MathUtils
+const halfAngle=Math.tan(24*pi/180)
+const signs=[-1,1]
+
+// Reuse the vehicle from the booster handoff. Two antenna booms open as
+// Earth recedes and fold away as the lander leaves its service module.
+function rescueLander(frame){
+  const body=group(frame)
+  body.name='Nix rescue lander'
+  const service=model(body,drive)
+  model(body,c=>{
+    lander(c)
+    for(const side of signs){
+      c.cyl(.085,.12,.14,steel,side*.79,1.35,.45,{rz:-side*pi/2,n:12})
+      c.torus(.105,.013,flame,side*.852,1.35,.45,{ry:pi/2,n:12})
+      c.box(.17,.16,.22,ink,side*.656,1.35,.45)
+    }
+  })
+  // Diffuse the hot reflection over the array without altering the material
+  // shared by the rest of the fleet.
+  body.traverse(part=>{
+    if(part.material===photovoltaic){
+      part.material=photovoltaic.clone()
+      part.material.roughness=.68
+    }
+  })
+  const glowMap=canvasTexture(128,128,ctx=>{
+    const g=ctx.createRadialGradient(64,64,0,64,64,64)
+    for(const [r,a] of [[0,1],[.1,.65],[.28,.22],[.58,.06],[1,0]])g.addColorStop(r,'rgba(255,255,255,'+a+')')
+    ctx.fillStyle=g
+    ctx.fillRect(0,0,128,128)
+  })
+  function lampFlare(parent,x,y,z,color){
+    const sprite=new T.Sprite(new T.SpriteMaterial({map:glowMap,color,transparent:true,
+      depthWrite:false,blending:T.AdditiveBlending}))
+    sprite.position.set(x,y,z)
+    sprite.renderOrder=6
+    parent.add(sprite)
+    return sprite
+  }
+  const main=jet(group(body,0,-.74,0),.93)
+  const retro=jet(group(body,0,.23,0),.80)
+  const wake=lampFlare(body,0,-.8,0,0x51eaff)
+  const ports=signs.map(side=>{
+    const thruster=group(body,side*.864,1.35,.45)
+    thruster.rotation.z=side*pi/2
+    const plume=jet(thruster,.27)
+    const signal=lampFlare(body,side*3.19,-.599,.048,0x62ffed)
+    const boom=model(body,c=>{
+      c.rod([0,0,0],[0,0,.97],.045,steel)
+      c.rod([0,0,.35],[0,0,.67],.052,flame)
+      c.rod([0,.34,0],[0,0,.64],.024,ink)
+      c.cyl(.078,.078,.157,ink,0,0,.93,{rz:pi/2})
+    })
+    boom.position.set(side*.56,.76,.69)
+    const dish=model(boom,c=>{
+      c.lathe([[.01,-.09],[.13,-.054],[.3,.051],[.3,.075],[.155,.017],[.01,0]],white,0,0,0,{n:18})
+      c.torus(.289,.02,flame,0,.06,0,{rx:pi/2,n:18})
+      for(let k=0;k<3;k++){
+        const a=k*tau/3
+        c.rod([.26*Math.cos(a),.05,.26*Math.sin(a)],[0,.209,0],.011,steel)
+      }
+      c.blob(.047,side===1?mint:lamp,0,.218,0)
+    })
+    dish.position.z=.94
+    return (t,open,turn,impulse)=>{
+      boom.rotation.y=side*lerp(.02,1.25,open)
+      boom.scale.setScalar(open)
+      boom.visible=open>.001
+      dish.rotation.set(-.66+.14*Math.sin(t*.8)+turn*pi,0,side*.6)
+      signal.visible=open>.1
+      signal.scale.setScalar(.23+.33*Math.pow(Math.max(0,Math.sin(t*3+side*.36)),12))
+      plume(Math.max(0,-impulse*side),t)
+    }
+  })
+  return {body,animate(t,open,turn,power,impulse,detach,alt,boost){
+    service.visible=detach<1
+    service.position.set(4*detach*detach,-detach*5,-detach*13)
+    service.rotation.z=detach*.6
+    main(detach>0?0:power,t)
+    retro(detach===1?power*Math.min(1,.085+alt*.33):0,t,boost)
+    wake.visible=detach===0
+    wake.scale.setScalar(.56+power*(1.16+.12*Math.cos(59*t)))
+    for(const port of ports)port(t,open,turn,impulse)
+  }}
+}
+
+// A fixed seed gives each pilot the same silhouettes. Duplicated vertices
+// of the flat-shaded polyhedron get identical relief, preserving its seams.
+function debris(frame){
+  let seed=713
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const geometry=new T.IcosahedronGeometry(1,1)
+  const pos=geometry.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    const r=.88+.1*Math.sin(5*x+13*y+2*z)+.11*Math.cos(8*z-3*y)
+    pos.setXYZ(i,x*r,y*r,z*r)
+  }
+  geometry.computeVertexNormals()
+  const shards=new T.InstancedMesh(geometry,mat(0xffffff,{roughness:.94,flatShading:true}),154)
+  shards.name='Debris corridor'
+  const dust=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({
+    transparent:true,opacity:.67,depthWrite:false,blending:T.AdditiveBlending
+  }),144)
+  shards.frustumCulled=dust.frustumCulled=false
+  frame.add(shards,dust)
+  const transform=new T.Object3D()
+  const fragments=Array.from({length:shards.count},(_,i)=>{
+    const anchor=i<2
+    const j=i>>1
+    const tint=new T.Color(anchor?0xd19068:[0x946e5c,0x81594a,0x514251,0x696078,0x826364][i%5])
+    shards.setColorAt(i,tint)
+    return {side:i%2?1:-1,x:anchor?0:rand()*2.9,y:anchor?0:(rand()-.5)*2.48,
+      z:anchor?0:rand()-.5,r:anchor?.081:.008+.077*Math.pow(rand(),2.7),
+      spin:tau*rand(),rate:(rand()-.5)*2.7,aspect:.54+.48*rand(),lean:j*2.39996}
+  })
+  const flecks=Array.from({length:dust.count},(_,i)=>{
+    dust.setColorAt(i,new T.Color(i%3?0xffaf60:0x79cfff).multiplyScalar(1.3))
+    const a=rand()*tau,r=.49+rand()*.93
+    return {x:Math.cos(a)*r,y:Math.sin(a)*r,z:rand(),r:.00032+rand()*.00062}
+  })
+  return (h,t,distance,width,height,drift,open,turn)=>{
+    const belt=h.belt
+    const size=Math.min(height,width*.63)
+    let count=0
+    for(let i=0;i<fragments.length;i++){
+      const f=fragments[i]
+      let x,y,z,scale
+      if(i<116){
+        if(!belt||belt.distance>5)continue
+        // Use distance, not the ETA, so a change of throttle can never
+        // throw a field backwards. At zero the two closest rocks bracket
+        // the safe lane, allowing for the wings on either side.
+        const d=1+(belt.distance+f.z*.36)*1.72
+        if(d<=.04)continue
+        const spread=Math.max(1,Math.pow(d,.68))
+        x=(belt.x*spread+f.side*(belt.width+.79+f.x*spread))*width*.25
+        y=height*(-.16+f.y*.27+(f.side*f.x*.036))
+        z=-d*distance
+        scale=f.r*size*ease(5-belt.distance,0,1.7)*ease(d,.05,.64)
+      }else{
+        // Keep decorative outliers off the flight path. Only the three
+        // belts can damage the hull.
+        const phase=T.MathUtils.euclideanModulo(f.z+drift*.072,1)
+        x=f.side*(.54+f.x*.37)*width
+        y=(.39*f.y+.07*Math.sin(t*.26+f.lean))*height
+        z=(-4.5+phase*4.56)*distance
+        scale=f.r*size*open*ease(phase,0,.11)
+      }
+      if(scale<.001)continue
+      transform.position.set(x,y,z)
+      transform.rotation.set(f.lean+t*f.rate,f.spin+t*.34,t*f.rate*.5)
+      transform.scale.set(scale*f.aspect,scale,scale*1.26)
+      transform.updateMatrix()
+      shards.setMatrixAt(count++,transform.matrix)
+    }
+    shards.count=count
+    shards.instanceMatrix.needsUpdate=true
+    for(let i=0;i<flecks.length;i++){
+      const f=flecks[i]
+      const u=T.MathUtils.euclideanModulo(f.z+drift*.28,1)
+      const r=height*f.r*ease(Math.min(u,1-u),0,.08)
+      const stretch=.003+.027*(h.burn?1:.23)+.011*h.depth
+      transform.matrix.makeScale(r,r,height*stretch)
+      transform.matrix.setPosition(width*f.x*.63,height*f.y*.61,(-4+3.88*u)*distance)
+      dust.setMatrixAt(i,transform.matrix)
+    }
+    dust.material.opacity=.61*open*(1-.76*Math.sin(pi*turn))
+    dust.instanceMatrix.needsUpdate=true
+  }
+}
+
+export function makeHorizonShip(scene,camera){
+  const frame=group(scene)
+  frame.name='Vesper rescue camera'
+  const site=rescueSite(frame)
+  const point=new T.Vector3(),orientation=new T.Quaternion(),bankTilt=new T.Euler()
+  const {body,animate}=rescueLander(frame)
+  const field=debris(frame)
+  const breakup=makeBreakup(frame,body,site)
+  const closeup=new T.Vector3()
+  const key=new T.DirectionalLight(0xffebcf,3.75)
+  const fill=new T.HemisphereLight(0xd8e6ff,0x8889ac,1.41)
+  const rim=new T.DirectionalLight(0xffad53,2)
+  const pulse=new T.PointLight(0x59d6ff,0,3.2)
+  body.add(pulse)
+  pulse.position.set(0,-1.34,.12)
+  scene.add(key,fill,rim)
+  let drift=0,bank=0,age=0,previous
+  return (h,dt,exit)=>{
+    const reach=11.25*Math.max(1,.936/camera.aspect)
+    camera.fov=48
+    camera.position.set(0,reach*.324,reach)
+    camera.up.set(0,1,0)
+    camera.lookAt(0,.64,-reach*.94)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    frame.position.copy(camera.position)
+    frame.quaternion.copy(camera.quaternion)
+    const distance=camera.position.length()
+    const height=distance*halfAngle*2,width=height*camera.aspect
+    const st=h.stageTime
+    const won=h.stage==='won',lost=h.stage==='lost'
+    const jump=h.stage==='jump',j=h.jumpAge
+    const t=h.time+j+(won||lost?st:0)
+    const rush=ease(j,2.7,3.65)*(1-ease(j,6.87,7.67))
+    const phase=lost?h.source:h.stage
+    const progress=lost?h.lossProgress:h.progress
+    const escaping=phase==='escape'||won
+    const entry=phase==='entry'?progress:phase==='approach'||phase==='ready'||jump?0:1
+    const local=ease(entry,.1,1)*(1-ease(h.alt,18,120)*Number(escaping))
+    const fall=lost&&!h.capture&&phase==='escape'?ease(st,0,3.12):0,hero=won?ease(st,0,3.36):0
+    const turn=escaping?ease(h.alt,18,120):0
+    const sweep=Math.sin(turn*pi)
+    const open=ease(t,.18,2.56)
+    const power=phase==='landing'?h.power:h.burn?1:0
+    if(previous!==h){drift=0;bank=0;age=0;previous=h}
+    age+=dt
+    bank=T.MathUtils.damp(bank,h.steer||0,7,dt)
+    drift+=dt*(.43+power*.8+h.depth*1.05)*Math.cos(turn*pi)
+    field(h,t,distance,width,height,drift,open*(1-fall)*ease(j,7.53,9)*(1-local),turn)
+
+    // Anchor the engine centre exactly to the controls. The camera stays
+    // fixed during the gravity turn, so the nose swings towards the viewer.
+    const spiral=Math.sin(fall*pi)
+    const x=.25*h.x*(1-hero)*(1-fall)+.094*spiral*Math.sin(fall*tau)
+    const y=lerp(camera.aspect<.86?-.11:-.16,.027,hero)*(1-fall)
+      +.10*fall+.065*spiral*Math.cos(fall*tau)
+    body.position.set(width*x,height*y,-distance)
+    // The previous pad-to-orbit shot ends at the world origin. Match its
+    // precise screen height before easing up to the piloting view.
+    if(age<.85&&t<.85){
+      const start=camera.matrixWorldInverse.elements
+      const settle=ease(Math.max(age,t),0,.85)
+      body.position.y=lerp(start[13],body.position.y,settle)
+      body.position.z=lerp(start[14],body.position.z,settle)
+    }
+    const clipScale=Math.min(width*.32,height*.48)/6.45
+    body.scale.setScalar(lerp(.78,clipScale,open)*(1+.42*hero)*(1-fall))
+    body.visible=fall<.999
+    const strain=h.stress*(1-hero)*(1-fall)
+    const roll=-bank*.31-.121*strain+.048*Math.sin(t*1.8)+sweep*.67+fall*tau+hero*.29
+    const yaw=turn*pi-.42*bank*(1-2*turn)-Math.atan(width*x/distance)
+    const pitch=-pi/2+.137+open*(.22+.046*Math.cos(t*1.4))-power*.056+turn*.45
+    body.rotation.set(pitch-hero*.12+spiral*3,yaw+hero*(.69+.35*Math.sin(st*.8)),roll,'ZYX')
+    if(jump){
+      // Sweep across the wing on departure. Pull into the probe's wake
+      // at ignition, then catch it again as it emerges at the far end.
+      const swing=ease(j,.04,1.35)*(1-ease(j,1.42,2.94))
+      const bankIn=ease(j,4.12,5.37)*(1-ease(j,5.48,6.73))
+      const track=ease(j,.63,3.69)*(1-ease(j,6.88,8.87))
+      const catchUp=ease(j,3.64,5.45)*(1-ease(j,5.69,6.78))
+      const brake=ease(j,6.89,7.66)*(1-ease(j,7.74,8.91))
+      const targetX=.097*Math.sin(j*1.32)*Math.sin(pi*j/9)
+      const targetY=.065+.057*Math.cos(j*1.03)
+      const z=1+1.93*rush-1.64*catchUp-.24*swing-.18*brake
+      const pan=camera.aspect<.9?.47:1
+      body.position.x=width*(track*(targetX-.075*bankIn)-.117*swing*pan+.09*brake*pan)*z
+      body.position.y=lerp(body.position.y,height*(targetY-.048-.107*catchUp),track)*z
+      body.position.z*=z
+      body.rotation.y-=1.05*swing+1.01*bankIn-.73*brake
+      body.rotation.z+=.26*swing+.49*bankIn+.27*brake+.12*Math.sin(j*4)*rush
+      body.rotation.x-=.27*track
+    }
+    // Move continuously from a distant globe to its north-pole landing site.
+    // The site and the vehicle use the same camera frame at every altitude.
+    const ground=site.base
+    ground.visible=j>6.78
+    const detach=ease(entry,.065,.39)
+    let focus=distance
+    if(ground.visible){
+      const portrait=camera.aspect<.82
+      const zoom=phase==='boarding'?ease(progress,0,.31)*(1-ease(progress,.79,1)):0
+      const surfaceX=escaping?lerp(h.offset*.44,6*h.x,ease(h.alt,0,16)):h.offset*.44
+      const surfaceY=phase==='entry'?16.56+10*(1-entry):Math.min(30,h.alt*.23)
+      const landingRange=lerp(Math.max(12.6+surfaceY*1.61,10/camera.aspect),portrait?14.6:6.95,zoom)
+      const travel=phase==='approach'?progress:phase==='ready'||jump?0:1
+      const orbit=escaping?ease(h.alt,20,500):1-travel
+      // The polar flat stays at the origin as the outer crust falls away.
+      // Close the last distance in entry, preserving pad dimensions on site.
+      const radius=remainingRadius(h.time)
+      const range=lerp(portrait?1450:1290,portrait?1810:1580,orbit)/exit.near
+      const follow=ease(entry,0,1)*(1-ease(h.alt,15,155)*Number(escaping))
+      const mass=lerp((portrait?.42:.61)*radius,1,follow)
+      const shot=h.capture==='mira'?ease(st,0,.96):0
+      ground.scale.setScalar(lerp(mass,1,shot))
+      const depth=Math.exp(lerp(Math.log(range),Math.log(landingRange),follow))
+      const followCrew=lerp(4.61,surfaceX,ease(progress,.11,.65))
+      const offsetX=lerp(-.14*depth*Math.min(camera.aspect,1.5)-.03*h.x*depth,
+        -lerp(.36*surfaceX,followCrew*.61+surfaceX*.39,zoom),follow)
+      const padY=lerp(.078+.022*orbit,-.164-.026*surfaceY/17+.033*zoom,follow)
+      const opening=2*halfAngle*depth
+      ground.position.set(lerp((exit.x-.5)*camera.aspect*opening,offsetX,exit.near),
+        lerp((.5-exit.y)*opening,depth*padY,exit.near),-depth)
+      if(shot)ground.position.lerp(closeup.set(portrait?-4.49:-4.82,-1.09,-Math.max(7.48,4.55/camera.aspect)),shot)
+      ground.rotation.set(lerp(lerp(.13,.286,follow)-zoom*.133,.095,shot),
+        (-zoom*.29-.24*orbit-.18*(1-exit.near))*(1-shot),0,'XYZ')
+      site.update(h,t,surfaceY,surfaceX,Math.max(follow,shot))
+      if(local>0){
+        point.set(surfaceX,surfaceY,0).multiplyScalar(ground.scale.x).applyQuaternion(ground.quaternion).add(ground.position)
+        // Interpolate distance logarithmically so the ship stays readable as
+        // the camera falls from orbital coordinates to the scale of the pad.
+        const oldZ=-body.position.z
+        const groundZ=-point.z
+        const z=Math.exp(lerp(Math.log(oldZ),Math.log(groundZ),local))
+        body.position.multiplyScalar(z/oldZ).lerp(point.multiplyScalar(z/groundZ),local)
+        body.scale.setScalar(lerp(body.scale.x/oldZ,1.17*ground.scale.x/groundZ,local)*z)
+        orientation.setFromEuler(bankTilt.set(0,0,(-.135*bank-.058*strain)*Math.min(1,surfaceY)))
+        orientation.premultiply(ground.quaternion)
+        body.quaternion.slerp(orientation,local)
+        focus=z
+      }
+    }
+    animate(t,open*(1-detach),turn,power,h.steer*(1-turn*2),detach,h.alt*.23,h.nitro>0)
+
+    // The disc lights the day side, while the engine plume reflects back
+    // from the foil and the near edges of the solar wings.
+    key.position.set(14-18*open,24-19*open,6+2*open)
+    key.intensity=3.75-2.06*open+hero
+    fill.intensity=1.41-.56*open
+    rim.position.set(6*Math.sin(t*.82)-h.x*8,7.5-3.4*h.depth,-10)
+    rim.intensity=1.55+open*(2.63+5.9*h.depth)
+    rim.color.set(!h.arrived&&j<6.65?0x75ceff:0xffad53)
+    if(jump)rim.intensity+=6.1*rush+12*ease(j,6.75,6.96)*(1-ease(j,6.96,7.59))
+    pulse.color.set(h.nitro>0?0xb44aff:h.flash>0?0xff4116:0x58caff)
+    pulse.intensity=fall>=1?0:h.nitro>0?3.2:1.42*(h.flash||0)+power*.18
+    if(detach>0){
+      pulse.position.y=.15
+      key.position.set(-6,12,10)
+      key.intensity=2.0
+      rim.position.set(10,6,-9)
+      rim.intensity=3.5
+      fill.intensity=1.3
+    }else pulse.position.y=-1.34
+    if(h.capture==='mira'){
+      body.visible=st<.65
+      body.position.x-=ease(st,0,.65)*width
+      focus=lerp(focus,7,ease(st,0,.96))
+    }
+    return {focus,local,trail:site.trail,breakup}
+  }
+}

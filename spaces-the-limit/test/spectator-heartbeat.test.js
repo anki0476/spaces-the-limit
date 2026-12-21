@@ -24,6 +24,7 @@ async function screen(initial={day:'today',rows:[],target:0,temporary:true}){
   let saved=initial
   const {boardKey}=await import('../standings.js')
   const host={
+    ...await import('../standings.js'),
     ...await import('../broadcast.js'),
     document:{head:element(),body:element(),createElement:element,getElementById:get},
     BroadcastChannel:class{constructor(){channel=this} postMessage(){}},

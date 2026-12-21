@@ -19,6 +19,7 @@ export function gapToNext(rows,best){
   if(best.rank===1)return rows[1]?.rank===1?'Joint leader':'Leading today'
   // The entry above the entire tied group is the next place to catch.
   const next=rows[best.rank-2]
+  if(best.mission>1)return (best.time-next.time).toFixed(2)+' s to match #'+next.rank
   const gap=next.score-best.score
   if(gap>0)return gap.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+' m to match #'+next.rank
   if(best.error>next.error)return (best.error-next.error).toFixed(3)+' m closer to match #'+next.rank

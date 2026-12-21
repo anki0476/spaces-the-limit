@@ -120,7 +120,7 @@ async function run(){
   }
 
   now=shift
-  assert.deepEqual(board.read(),{day:today(),rows:[],target:0,temporary:false,pro:null})
+  assert.deepEqual(board.read(),{day:today(),rows:[],target:0,temporary:false,pro:null,mission:1})
   assert.deepEqual(audience.read(),board.read())
   assert.equal(tape.load(sim,today()),null)
   assert.deepEqual([...values.keys()],[targetKey]) // Anonymous legacy target is date-scoped.

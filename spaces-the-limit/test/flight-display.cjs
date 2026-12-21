@@ -53,13 +53,13 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
   await p.evaluate(()=>{
     const probe=Flight.make()
     const cut=Math.round(Flight.altitudePlan(probe).burnLeft/Flight.DT)
-    for(let i=0;i<=cut;i++)Flight.step(probe,true,0)
+    for(let i=0;i<=cut;i++)Flight.step(probe,true,Math.sign(Flight.climbTarget(probe.time+Flight.DT)-probe.pitch))
     instruments(probe,Flight.hudPlan(probe),Math.ceil(100*probe.fuel/probe.cap))
   })
   assert.equal(await text('reserveRisk'),'Short by <1%')
   const boundary=async ticks=>p.evaluate(ticks=>{
     const probe=Flight.make()
-    for(let i=0;i<ticks;i++)Flight.step(probe,true,0)
+    for(let i=0;i<ticks;i++)Flight.step(probe,true,Math.sign(Flight.climbTarget(probe.time+Flight.DT)-probe.pitch))
     hud(probe)
   },ticks)
   await boundary(1451)

@@ -213,6 +213,11 @@ footer b{padding:2px 7px;border:1px solid #7195b2a8;border-radius:6px;margin-lef
 #title-muted,.muted #title-waves{display:none}
 .muted #title-muted{display:block}
 #subPage{display:flex;margin:auto;width:min(560px,89vw);padding:5vh 0;touch-action:pan-y}
+#settingsPage .pref{padding:clamp(6px,1.4vh,16px) 0;min-height:45px}
+.pref.volume{font:inherit;font-weight:600;text-transform:none;letter-spacing:normal;margin:0;gap:8px}
+.volume input{width:min(42%,220px);min-width:64px;height:32px;margin:0 0 0 auto;accent-color:#95ecde;cursor:pointer;touch-action:none;pointer-events:auto}
+.volume input:focus-visible{outline:2px solid #ffc47a;outline-offset:3px;border-radius:5px}
+.volume output{width:3.6em;text-align:right;color:#95ecde;font:650 14px ui-monospace,monospace}
 .dialogContent{width:100%;touch-action:pan-y}
 .dialogContent h2,.flightdeck h2{font:800 clamp(34px,4.3vw,72px)/1.13 "Segoe UI",system-ui;letter-spacing:-.052em;filter:none;margin:2.7vh 0 3.1vh;color:#fff4de}
 .dialogContent dt,.dialogContent .eyebrow{color:#fcc475;font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase;margin-top:1.55em}

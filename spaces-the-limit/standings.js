@@ -1,6 +1,14 @@
 // A single offline event day, independent of the campaign and personal hangar.
 export const boardKey='spaces-the-limit.booth.standings.v1'
 export const targetKey='spaces-the-limit.booth.target.v1'
+export const missionNames=['','Altitude Run','Mars Delivery','ISS Rendezvous','Moon Landing','Event Horizon']
+export const keyFor=mission=>mission===1?boardKey:boardKey+'.time.'+mission+(mission===5?'.rescue':'')
+export function clockTime(seconds){
+  const cs=Math.round(seconds*100)
+  const two=n=>String(n).padStart(2,'0')
+  return two(Math.floor(cs/6000))+':'+two(Math.floor(cs/100)%60)+'.'+two(cs%100)
+}
+export const percent=value=>Math.round(value*100)+'%'
 export function localDay(){
   const d=new Date()
   return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')
@@ -40,10 +48,10 @@ function valid(row){
     /^(?:[A-Z]{2})?$/.test(row.country)&&positive(row.score)&&row.score>0&&
     [row.error,row.speed,row.fuel,row.time].every(positive)
 }
-function rank(entries){
-  const rows=[...entries.values()].sort(compare)
+function rank(entries,order){
+  const rows=[...entries.values()].sort(order)
   for(let i=0;i<rows.length;i++){
-    const tied=i>0&&compare(rows[i-1],rows[i])===0
+    const tied=i>0&&order(rows[i-1],rows[i])===0
     rows[i].rank=tied?rows[i-1].rank:i+1
   }
   return rows
@@ -52,12 +60,20 @@ function decode(raw){
   try{return JSON.parse(raw)}catch{return null}
 }
 
-export function createStandings({store=browserStorage(),today=localDay,readOnly=false}={}){
+export function createStandings({store=browserStorage(),today=localDay,readOnly=false,mission=1}={}){
+  if(!missionNames[mission]||!Number.isInteger(mission))throw RangeError('Unknown mission')
+  const key=keyFor(mission),timed=mission!==1
+  const order=timed?(a,b)=>a.time-b.time:compare
+  const fraction=n=>positive(n)&&n<=1
+  const eligible=row=>valid(row)&&(timed?
+    row.mission===mission&&row.score===row.time&&Math.round(row.time*100)/100===row.time&&
+    fraction(row.tilt)&&fraction(row.center)&&validText(row.release)&&Number.isSafeInteger(row.retries)&&row.retries>=0:
+    (row.mission??1)===1)
   let day,entries,posted,legacy,raw,snapshot,pro,temporary=!store
   function rebuild(){
-    const rows=rank(entries)
-    const target=Math.max(legacy,rows[0]?.score??0)
-    snapshot={day,rows,target,temporary,pro}
+    const rows=rank(entries,order)
+    const target=timed?(rows[0]?.time??0):Math.max(legacy,rows[0]?.score??0)
+    snapshot={day,rows,target,temporary,pro,mission}
   }
   function read(){
     const date=today()
@@ -69,14 +85,14 @@ export function createStandings({store=browserStorage(),today=localDay,readOnly=
       legacy=0
       raw=undefined
       try{
-        const previous=decode(store?.getItem(targetKey))
+        const previous=timed?null:decode(store?.getItem(targetKey))
         if(previous?.day===date&&positive(previous.score))legacy=previous.score
       }catch{temporary=true}
       rebuild()
     }
     if(temporary)return snapshot
     try{
-      const source=store.getItem(boardKey)
+      const source=store.getItem(key)
       if(raw===source)return snapshot
       raw=source
       const data=decode(source)
@@ -86,29 +102,46 @@ export function createStandings({store=browserStorage(),today=localDay,readOnly=
       if(data?.day===day&&Array.isArray(data.rows)){
         posted=new Set(Array.isArray(data.posted)?data.posted.filter(validText):[])
         for(const row of data.rows){
-          if(!valid(row))continue
+          if(!eligible(row))continue
           const prior=entries.get(row.pilotId)
-          if(!prior||compare(row,prior)<0)entries.set(row.pilotId,row)
+          if(!prior||order(row,prior)<0)entries.set(row.pilotId,row)
           posted.add(row.flightId)
         }
-        if(valid(data.pro)&&posted.has(data.pro.flightId))pro=data.pro
+        if(eligible(data.pro)&&posted.has(data.pro.flightId))pro=data.pro
       }else if(!readOnly&&data?.day&&data.day!==day){
         // Expire yesterday's names and flags even before today's first run.
-        store.removeItem?.(boardKey)
+        store.removeItem?.(key)
       }
     }catch{temporary=true}
     rebuild()
     return snapshot
   }
   function finish(s,pilot,model,flightId){
-    if(readOnly||s.mission!==1||s.phase!=='done'||s.success!==true)return false
+    if(readOnly||s.mission!==mission||s.phase!=='done'||s.success!==true||s.practice)return false
     const row={pilotId:pilot.id,flightId,name:pilot.name,country:pilot.country,model,
       ...result(s),time:s.time,fuel:100*s.fuel/s.cap}
-    if(!valid(row))return false
+    if(timed){
+      if(!s.separated||!s.recovered||!positive(s.time)||!Number.isFinite(s.split?.offset))return false
+      if(mission===5){
+        const h=s.horizon
+        if(h?.stage!=='won'||h.capture||!h.crew||!h.landed||h.progress!==1||
+          !positive(h.touchdown)||!positive(h.padError)||h.fuel>100)return false
+        row.fuel=h.fuel
+        row.error=precision(h.padError)
+        row.speed=precision(h.touchdown)
+      }else if(!s.arrived||s.body!==['','','mars','iss','moon'][mission]||
+        !Array.isArray(s.gates)||s.gates.length!==(mission===3?2:3)||!s.gates.every(fraction))return false
+      const time=Math.round(s.time*100)/100
+      const center=mission===5?0:s.gates.reduce((a,b)=>a+b,0)/s.gates.length
+      const release=s.split.backup?'Backup':s.split.label==='Clean separation'?'Clean':
+        Math.abs(s.split.offset).toFixed(2)+' s '+(s.split.offset<0?'early':'late')
+      Object.assign(row,{mission,score:time,time,center,tilt:s.tiltMatch,retries:s.retries,release})
+    }
+    if(!eligible(row))return false
     const before=read()
     if(posted.has(flightId))return false
     const prior=entries.get(pilot.id)
-    const better=!prior||compare(row,prior)<0
+    const better=!prior||order(row,prior)<0
     if(better)entries.set(pilot.id,row)
     posted.add(flightId)
     persist(before)
@@ -129,9 +162,9 @@ export function createStandings({store=browserStorage(),today=localDay,readOnly=
     if(temporary)return
     try{
       raw=JSON.stringify({day,rows:snapshot.rows,posted:[...posted],pro})
-      store.setItem(boardKey,raw)
+      store.setItem(key,raw)
       // Older builds understand this anonymous target only.
-      if(snapshot.target>before.target)store.setItem(targetKey,JSON.stringify({day,score:snapshot.target}))
+      if(!timed&&snapshot.target>before.target)store.setItem(targetKey,JSON.stringify({day,score:snapshot.target}))
     }catch{temporary=true;rebuild()}
   }
   return {read,finish,setPro}

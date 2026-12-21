@@ -4,18 +4,19 @@
     <div class="lbHead">
       <button type="button" id="lbBack" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Back</span></button>
       <div class="lbTitle">
-        <div class="challengeLabel"><i></i> Altitude Run</div>
+        <div class="challengeLabel"><i></i><span id="lbMission">Altitude Run</span></div>
         <h2 id="lbHeading">Leader<em>board</em></h2>
       </div>
       <div class="lbMeta"><time id="lbDay"></time><span id="lbCount"></span></div>
       <button type="button" id="lbClose" aria-label="Close leaderboard"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
+    <div id="lbModes" role="group" aria-label="Mission leaderboards"></div>
     <section id="lbScroll" aria-label="Today’s standings">
       <div id="lbStage" aria-label="Podium"></div>
       <div id="lbInvite"></div>
       <div id="lbField">
         <div class="lbGrid lbCols" aria-hidden="true">
-          <span>Rank</span><span>Pilot</span><span>Rocket</span><span>Pad error</span><span>Touchdown</span><span>Altitude</span>
+          <span>Rank</span><span>Pilot</span><span>Rocket</span><span id="lbColA">Pad error</span><span id="lbColB">Touchdown</span><span id="lbColScore">Altitude</span>
         </div>
         <div id="lbRows"></div>
       </div>
@@ -29,7 +30,7 @@
         <div class="lbOverline" id="lbPlace"></div>
         <h3><i id="lbFlag"></i><span id="lbName" dir="auto"></span></h3>
         <div id="lbModel"></div>
-        <div class="lbMetric">Best safe altitude</div>
+        <div class="lbMetric" id="lbMetricLabel">Best safe altitude</div>
         <div id="lbAltitude"></div>
         <dl id="lbStats"></dl>
         <div id="proDesk" hidden>
@@ -45,7 +46,7 @@
       </div>
     </section>
     <div class="lbFoot">
-      <div class="lbRules"><span id="lbLocal"></span><span>Highest safe altitude wins. Ties favor lower pad error, then slower touchdown.</span></div>
+      <div class="lbRules"><span id="lbLocal"></span><span id="lbRulesText"></span></div>
       <button id="lbMine" hidden></button>
     </div>
   </div>

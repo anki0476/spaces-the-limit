@@ -84,10 +84,20 @@ test('the fuel guide predicts a coast and unbraked impact without changing the f
  assert.ok(Math.abs(plan.impact+s.vy)<.01)
  assert.equal(s.pulses,0);assert.equal(s.success,false)
 })
+test('tracking the moving tilt band gives more altitude for less fuel',()=>{
+ const tracked=make(),straight=make()
+ for(let i=0;i<9/DT;i++){
+  step(tracked,true,pilot(tracked,0,0,10).dir)
+  step(straight,true,0)
+ }
+ const good=altitudePlan(tracked),poor=altitudePlan(straight)
+ assert.ok(tracked.fuel>straight.fuel&&tracked.h>straight.h&&good.peak>poor.peak)
+ assert.ok(good.burnLeft>poor.burnLeft&&tracked.tiltWaste===0)
+})
 test('the release cue precedes the reserve boundary and does not stop the engine',()=>{
  const s=make(),{burnLeft,cutPeak}=altitudePlan(s)
  const cutTick=Math.round(burnLeft/DT)
- for(let i=0;i<cutTick;i++)step(s,true,0)
+ for(let i=0;i<cutTick;i++)step(s,true,pilot(s,i,0,12).dir)
  const cut=altitudePlan(s)
  assert.equal(cut.cue,'release');assert.ok(cut.margin>=0)
  assert.ok(Math.abs(cut.peak-cutPeak)<.01)
@@ -135,10 +145,13 @@ test('holding thrust straight up reaches space but misses orbit',()=>{
  assert.equal(s.result,'Missed orbit');assert.equal(s.separated,false)
  assert.equal(s.pitch,0);assert.equal(s.orbitalSpeed,0)
 })
-test('steering through the ascent separates the payload at 100 km with tangential speed',()=>{
- const s=make(3);advance(s,s=>s.separated,poweredTurn)
- assert.equal(s.phase,'separation')
+test('steering through the ascent arms the latch at 100 km with tangential speed',()=>{
+ const s=make(3);advance(s,s=>s.phase==='staging',poweredTurn)
+ assert.equal(s.separated,false)
  assert.ok(s.h>=Flight.KARMAN&&s.h<Flight.KARMAN+60)
+ advance(s,s=>s.separated,s=>[s.stageTime+Flight.DT>=Flight.splitWindow.center,0])
+ assert.equal(s.phase,'separation')
+ assert.equal(s.split.label,'Clean separation')
  assert.ok(s.orbitalSpeed>=900&&Math.abs(s.releasePitch-Flight.pitchTarget(s.h))<1)
  assert.equal(s.power,0);assert.ok(s.fuel>0)
  const fuel=s.fuel
@@ -147,6 +160,53 @@ test('steering through the ascent separates the payload at 100 km with tangentia
  advance(s,s=>s.phase==='return')
  assert.ok(s.h<=180&&s.vy<0&&s.peakSpeed>Math.abs(s.vy))
  assert.equal(s.warp,1);assert.equal(s.fuel,fuel)
+})
+test('the entire stack keeps its momentum through cutoff, the latch window and release',()=>{
+ for(const mission of [2,3,4,5]){
+  const s=make(mission)
+  advance(s,s=>s.phase==='staging',poweredTurn)
+  const {time,h,orbitalSpeed,fuel}=s
+  assert.equal(s.cutoffHeight,h)
+  assert.equal(s.cutoffTime,time)
+  for(let i=0;i<4/DT;i++){
+   const {h:height,vy}=s
+   step(s,false,0)
+   assert.ok(s.h>height&&s.vy>0&&s.vy<vy)
+   assert.ok(Math.abs((s.h-height)/DT-(vy+s.vy)/2)<1e-6)
+   assert.equal(s.orbitalSpeed,orbitalSpeed)
+   assert.equal(s.fuel,fuel)
+  }
+  assert.equal(s.phase,'separation')
+  assert.ok(s.split.backup&&s.releaseHeight>h&&s.h>s.releaseHeight)
+  assert.equal(s.cutoffTime,time)
+ }
+})
+test('releasing ascent thrust arms separation, only a fresh press or timeout detaches',()=>{
+ const s=make(2)
+ advance(s,s=>s.phase==='staging',poweredTurn)
+ const fuel=s.fuel
+ advance(s,s=>s.stageTime>.42,()=>[true,0])
+ step(s,false,0)
+ assert.equal(s.phase,'staging')
+ assert.equal(s.separated,false)
+ advance(s,s=>s.stageTime>=1.58)
+ const buffered={...s},missed={...s}
+ step(s,true,0)
+ step(buffered,false,0,true)
+ assert.equal(s.split.label,'Clean separation')
+ assert.deepEqual(buffered.split,s.split)
+ advance(missed,s=>s.separated)
+ assert.ok(missed.split.backup)
+ assert.equal(s.fuel,fuel)
+})
+test('letting go just before 100 km cannot detach the payload at cutoff',()=>{
+ const s=make(3)
+ advance(s,s=>s.phase==='ascent'&&s.h>98000,poweredTurn)
+ advance(s,s=>s.phase==='staging'||s.phase==='done'||s.separated)
+ assert.equal(s.phase,'staging')
+ assert.ok(!s.wasDown&&!s.separated)
+ step(s,true,0)
+ assert.equal(s.split.label,'Early separation')
 })
 test('the booster has to land to release the second mission stage',()=>{
  const s=make(3);advance(s,s=>s.phase==='done',poweredTurn)
@@ -220,7 +280,7 @@ for(const [mission,label] of ['','Touchdown','Rover delivered','Crew docked','Lu
   assert.equal(s.result,label);assert.ok(s.success)
   assert.equal(s.recovered,mission!==1);assert.equal(s.separated,mission!==1)
   if(mission>1){
-   assert.deepEqual(stages,['ready','ascent','separation','coast','entry','return','recovered',
+   assert.deepEqual(stages,['ready','ascent','staging','separation','coast','entry','return','recovered',
      'handoff','injection','transfer','approach','return','done'])
    const {track,final}=routeInfo(s)
    assert.ok(final&&s.arrived&&s.speed>0&&s.speed<=track.limit)
@@ -279,8 +339,8 @@ test('following the displayed cues with delayed inputs allows a soft landing',()
   const s=make(),controls=Array.from({length:lag},()=>[false,0])
   // Sample the display at 30 Hz, with a fixed delay for the pilot.
   for(let i=0;i<1200&&s.phase!=='done';i++){
-   const {cue}=altitudePlan(s)
-   controls.push([cue==='climb'||cue==='tap',Flight.padCorrection(s)])
+   const {cue,tiltDir}=altitudePlan(s)
+   controls.push([cue==='climb'||cue==='tap',s.phase==='ascent'?tiltDir:Flight.padCorrection(s)])
    const action=controls.shift()
    for(let j=0;j<4;j++)step(s,...action)
   }

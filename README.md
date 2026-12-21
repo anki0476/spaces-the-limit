@@ -4,7 +4,7 @@
 
 Altitude Run is a rocket landing challenge for one player at a time. Every extra second of thrust trades landing fuel for altitude. Only safe returns count toward the daily leaderboard.
 
-[**Play Altitude Run**](https://anki0476.github.io/spaces-the-limit/?booth) · [All four missions](https://anki0476.github.io/spaces-the-limit/) · [Spectator screen](https://anki0476.github.io/spaces-the-limit/?spectator)
+[**Play Altitude Run**](https://anki0476.github.io/spaces-the-limit/?booth) · [All five missions](https://anki0476.github.io/spaces-the-limit/) · [Spectator screen](https://anki0476.github.io/spaces-the-limit/?spectator)
 
 [![ORBIT racing NOVA’s cyan blueprint above Earth in Altitude Run](spaces-the-limit/docs/showcase/ghost-race.jpg)](https://youtu.be/3i3JWXomxiU)
 
@@ -14,9 +14,13 @@ NOVA and ORBIT fly with scripted inputs in the demo. The ghost replays the previ
 
 On desktop, open the spectator screen in a separate window in the same browser profile. Keep the game window focused. Each computer keeps its own leaderboard.
 
+## Mission 05 · Event Horizon
+
+Open **Booth → Other missions → Event Horizon** to race for the fastest rescue. Recover the booster, jump to Vesper and land on Nix before the ice breaks apart. Once Mira boards, double-tap **Space** for a single Nitro Boost. The race clock includes retries and skipped transit. [Rescue controls and practice flights](spaces-the-limit/RESCUE.md)
+
 ## Play offline
 
-Open the included [game file](spaces-the-limit/index.html) from disk in a browser with WebGL 2. No account, package installation or internet connection is needed. Choose **Altitude Run** for the competition or try the Mars, ISS and Moon missions.
+Open the included [game file](spaces-the-limit/index.html) from disk in a browser with WebGL 2. No account, package installation or internet connection is needed. Altitude Run ranks safe landings by height. Choose **Other missions** for timed flights to Mars, the ISS, the Moon or the black hole Vesper.
 
 For the event setup, start the local preview from the repository root with Node.js 22.20 or later.
 
@@ -26,7 +30,7 @@ node serve.mjs
 ```
 
 1. Open [Booth](http://127.0.0.1:8176/?booth). Choose a callsign and rocket, then skip the truck ride or watch the rollout.
-2. Hold **Space** to launch. Release at the amber cue to save fuel. Steer with **A/D** or **←/→**. Tap and release **Space** at each brake prompt. Touch controls work too.
+2. Hold **Space** to launch. Match the cyan tilt target with **A/D** or **←/→**. Release at the amber cue to save fuel, then steer back over the pad. Tap and release **Space** at each brake prompt. Touch controls work too.
 3. Open **Pilot skill report** to review your flight or download a certificate after landing safely. Choose **Next pilot** to race the previous rocket’s blueprint ghost. Switch **Race ghost** off at the pad for a solo flight.
 4. For an audience, open [Spectator](http://127.0.0.1:8176/?spectator) in a second window on the same computer, browser profile, host and port. Keep the booth focused. Standings are local to that browser. The optional selfie feature needs localhost or HTTPS and camera permission.
 

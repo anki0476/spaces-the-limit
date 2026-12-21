@@ -2,14 +2,23 @@ const $=id=>document.getElementById(id);
 $('logo').append($('titleBrand').querySelector('svg').cloneNode(true))
 let radioOn=saved('radio',true)
 const Sound=(()=>{
-  let ac,bus,fx,noise,level,radio,muted=false;
+  let ac,bus,fx,effects,noise,level,radio,score,muted=false;
+  const preference=(key,fallback)=>{
+    const value=saved(key,fallback)
+    return Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback
+  }
+  const volumes={music:preference('music',68),effects:preference('effects',100)}
   const tones=new Set()
   function start(){
     if(!window.AudioContext)return;
     if(!ac){
       ac=new AudioContext(); bus=ac.createGain();bus.connect(ac.destination);
       bus.gain.value=muted?0:.42;
-      fx=ac.createGain();fx.connect(bus)
+      // A separate user gain prevents radio automation from undoing a slider.
+      effects=ac.createGain();effects.gain.value=volumes.effects/100;effects.connect(bus)
+      fx=ac.createGain();fx.connect(effects)
+      score=createFlightScore(ac,bus)
+      score.level(volumes.music)
       noise=ac.createBufferSource();noise.buffer=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
       const data=noise.buffer.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
@@ -17,7 +26,7 @@ const Sound=(()=>{
       const filter=ac.createBiquadFilter();filter.frequency.value=410;
       level=ac.createGain();level.gain.value=0;
       noise.connect(filter).connect(level).connect(fx);noise.start();
-      radio=createRadioMixer(ac,bus,fx,noise.buffer,window.radioBank)
+      radio=createRadioMixer(ac,bus,fx,noise.buffer,window.radioBank,score,effects)
     }
     if(ac.state==='suspended')ac.resume().catch(()=>{});
   }
@@ -67,23 +76,33 @@ const Sound=(()=>{
     drive.out.gain.setTargetAtTime((.185+speed*.236)*Math.max(0,Math.min(1,10.5-t)),now,.085)
   }
   function toggle(){
-    muted=!muted;start();if(bus)bus.gain.value=muted?0:.42;
-    if(muted){radio?.stop();haul(null)}
+    muted=!muted;if(!muted)start();if(bus)bus.gain.value=muted?0:.42;
+    if(muted){radio?.stop();haul(null);score?.update(null)}
     $('sound').classList.toggle('muted',muted);
     $('sound').title=(muted?'Enable':'Mute')+' sound (M)';
     $('sound').setAttribute('aria-label',$('sound').title);
     tone(640);
   }
-  function say(id,priority){
+  function say(id,priority,interference=0){
     if(muted||!radioOn||!radio||document.hidden)return true
-    return radio.play(id,priority)
+    return radio.play(id,priority,interference)
   }
   function handoff(){
     radio?.stop()
     for(const tone of tones)tone.stop()
     tones.clear()
   }
-  return {start,tone,theme,motor,haul,toggle,say,handoff,silence:()=>radio?.stop()};
+  function horizon(h){return Scene.horizonAudio.update(h,{ac,fx,noise:noise?.buffer,muted,say})}
+  function adjust(name,value){
+    volumes[name]=value
+    remember(name,value)
+    if(name==='music')score?.level(value)
+    else if(effects)effects.gain.setTargetAtTime(value/100,ac.currentTime,.018)
+  }
+  function music(cue){
+    score?.update(!muted&&volumes.music&&!document.hidden?cue:null)
+  }
+  return {start,tone,theme,motor,haul,toggle,say,handoff,horizon,adjust,volumes,music,silence:()=>radio?.stop()};
 })();
 
 const Control=createDirector(Flight,Sound.say)
@@ -93,20 +112,24 @@ const countNumber=()=>3-Math.floor((countTicks-1)/secondTicks)
 const query=new URLSearchParams(location.search)
 const booth=Scene.booth
 const first=booth?1:Number(query.get('mission'))
-const valid=n=>Number.isInteger(n)&&n>=1&&n<=4
+const missionCount=5
+const valid=n=>Number.isInteger(n)&&n>=1&&n<=missionCount
 const descriptions=['',
   'Climb as high as you dare. Land safely to record your altitude.',
   'Recover the booster and deliver a rover to the Mars base.',
   'Carry a crew to orbit and dock with the space station.',
-  'Land on the Moon. Cancel sideways drift in a vacuum.'
+  'Land on the Moon. Cancel sideways drift in a vacuum.',
+  'Land on Nix, rescue Mira and outrun the pull of Vesper.'
 ]
 const titles={earth:'Pine Ridge',mars:'Ares Base',moon:'Lunar Base',iss:'International Space Station'}
 const storeKey='retroburn.ridge.program.v1'
-let completed=[],records=[]
+let completed=[],records=[],bestTimes={}
 try{
   const data=booth?{}:JSON.parse(localStorage.getItem(storeKey)||'{}')
   completed=(data.completed||[]).filter(valid)
   records=(data.records||[]).filter(Number.isFinite)
+  if(!data.rescue)completed=completed.filter(n=>n!==5)
+  for(const n of completed)if(n>1&&Number.isFinite(data.bestTimes?.[n])&&data.bestTimes[n]>0)bestTimes[n]=data.bestTimes[n]
 }catch{}
 let flight=Flight.make(valid(first)?first:1),paused=false,selecting=false,lastText='',lastEngine=0
 let pendingTap=false,retryDelay=0,launching=true
@@ -118,20 +141,31 @@ const dist=h=>h>=1000?(h/1000).toFixed(1)+' km':h.toFixed(1)+' m'
 const safeText=(v,limit)=> (v>limit?Math.ceil(v*100)/100:v).toFixed(2)
 const hintSpeed=s=>safeText(Math.abs(s.vy),Flight.planets[s.body].safe)
 function save(){
-  const standing=booth?booth.finish(flight):records.length?{previous:{score:records[0]}}:null
+  const previous=flight.mission===1?{score:records[0]}:{time:bestTimes[flight.mission]}
+  const standing=booth?booth.finish(flight):previous.score||previous.time?{previous}:null
   Scene.certificate.issue(flight,standing)
   if(booth)return standing
-  if(!completed.includes(flight.mission))completed.push(flight.mission)
-  if(flight.mission===1)records=[...records,flight.score].sort((a,b)=>b-a).slice(0,5)
-  try{localStorage.setItem(storeKey,JSON.stringify({completed,records}))}catch{}
+  saveProgress()
   return standing
 }
+function saveProgress(){
+  if(!completed.includes(flight.mission))completed.push(flight.mission)
+  if(flight.mission===1)records=[...records,flight.score].sort((a,b)=>b-a).slice(0,5)
+  else bestTimes[flight.mission]=Math.min(bestTimes[flight.mission]??Infinity,Math.round(flight.time*100)/100)
+  try{localStorage.setItem(storeKey,JSON.stringify({completed,records,bestTimes,rescue:true}))}catch{}
+}
 function down(name){for(const a of active.values())if(a===name)return true;return false}
-function clear(){active.clear();pendingTap=false;countTicks=0;for(const id of controls)$(id).classList.remove('held')}
+function clear(){
+  active.clear();pendingTap=false;countTicks=0
+  if(flight.horizon)flight.horizon.lastPress=-Infinity
+  for(const id of controls)$(id).classList.remove('held')
+}
 let graphicsLost=false
 function pause(v){
   if(graphicsLost&&!v)return
+  if(v&&flight.phase==='staging')flight.wasDown=false
   clear();paused=v;document.body.classList.toggle('paused',paused)
+  if(flight.horizon)Sound.horizon(null)
   $('pause').title=(paused?'Resume':'Pause')+' (P)'
   $('pause').setAttribute('aria-label',paused?'Resume':'Pause')
   Sound.silence();Sound.motor(0);lastEngine=0;Scene.reset()
@@ -143,6 +177,26 @@ function saved(key,initial){
 }
 function remember(key,value){try{localStorage.setItem('rb.'+key,JSON.stringify(value))}catch{}}
 if(saved('mute',false))Sound.toggle()
+// Browsers require a real gesture before the title can play audio.
+function unlockMusic(e){
+  if(!e.isTrusted||e.ctrlKey||e.altKey||e.metaKey)return
+  if(!$('sound').classList.contains('muted'))Sound.start()
+  window.removeEventListener('pointerdown',unlockMusic,true)
+  window.removeEventListener('keydown',unlockMusic,true)
+}
+window.addEventListener('pointerdown',unlockMusic,true)
+window.addEventListener('keydown',unlockMusic,true)
+for(const name of ['music','effects']){
+  const control=$(name+'Volume'),label=$(name+'Value')
+  control.value=Sound.volumes[name]
+  function showValue(){
+    label.value=control.value+'%'
+    control.setAttribute('aria-valuetext',label.value)
+  }
+  showValue()
+  control.oninput=()=>{Sound.adjust(name,control.valueAsNumber);showValue()}
+  if(name==='effects')control.onchange=()=>Sound.tone(440,.12)
+}
 Scene.cinematics=saved('cameras',!matchMedia('(prefers-reduced-motion: reduce)').matches)
 if(!query.has('night')&&!query.has('day')&&saved('night',false))$('dusk').click()
 $('dusk').addEventListener('click',()=>remember('night',$('dusk').getAttribute('aria-pressed')==='true'))
@@ -189,7 +243,7 @@ function highlight(item){
   choices().forEach((button,i)=>button.classList.toggle('current',i===selection))
 }
 function logbook(){
-  $('missionsFlown').innerHTML=names.slice(1).map((name,i)=>'<div class="stat"><small>0'+(i+1)+'</small>'+name+'<b>'+ (completed.includes(i+1)?'Complete':'Open')+'</b></div>').join('')
+  $('missionsFlown').innerHTML=names.slice(1,missionCount+1).map((name,i)=>'<div class="stat"><small>0'+(i+1)+'</small>'+name+'<b>'+ (completed.includes(i+1)?'Complete':'Open')+'</b></div>').join('')
   $('bestFlights').innerHTML=records.length?records.map((score,i)=>'<div class="stat"><small>#0'+(i+1)+'</small>'+dist(score)+'</div>').join(''):'<p>Make a safe landing in Altitude Run to set your first record.</p>'
 }
 function previewRoute(mission){
@@ -221,6 +275,8 @@ $('startGame').onclick=()=>['ready','done'].includes(flight.phase)?show('routes'
 $('missionsHome').onclick=$('manualPlay').onclick=()=>show('routes')
 $('garageHome').onclick=$('garageOpen').onclick=openGarage
 $('otherMissions').onclick=()=>menu(true,'routes')
+$('boothSettings').onclick=()=>menu(true,'settings')
+if(booth)$('backHome').textContent='←  Launch pad'
 // A hangar visit from the mission picker waits for a destination before rollout.
 let deliveryPending=false
 function exitRoutes(){
@@ -291,7 +347,7 @@ function navigate(e){
       e.preventDefault();items[previewMission-1].click()
     }
   }else{
-    arrowFocus(e,'#subPage button')
+    arrowFocus(e,'#subPage button,#subPage input')
   }
   return true
 }
@@ -307,17 +363,18 @@ function menu(v,screen='title'){
   if(screen==='garage')return
   $('resume').hidden=['ready','done'].includes(flight.phase)
   $('routes').replaceChildren()
-  $('progress').textContent=booth?booth.pilot.name:completed.length+' / 4 complete'
-  $('standing').textContent=booth?'Only Altitude Run counts toward today’s record.':records.length?'Best landings   ·   '+records.map(n=>dist(n)).join('   /   '):'Records are saved on this device.'
-  for(let i=1;i<=4;i++){
+  $('progress').textContent=booth?booth.pilot.name:completed.length+' / '+missionCount+' complete'
+  $('standing').textContent=booth?'Highest safe altitude in Altitude Run. Fastest finish everywhere else. Retries count.':records.length?'Best landings   ·   '+records.map(n=>dist(n)).join('   /   '):'Records are saved on this device.'
+  for(let i=1;i<=missionCount;i++){
     const b=document.createElement('button')
     b.className='route'
     b.dataset.mission=i
     b.innerHTML='<span class="cover"></span><span class="number">0'+i+'</span>'+
       (completed.includes(i)?'<span class="cert">✓ Flown</span>':'')+
       '<span class="brief"><strong>'+names[i]+'</strong><span>'+descriptions[i]+'</span><b class="pick">'+
-      (i===1&&records.length?'Best '+dist(records[0]):'Select mission')+'<i>→</i></b></span>'
-    b.firstChild.style.backgroundImage='url('+artwork[Flight.destinations[i]]+')'
+      (bestTimes[i]?'Best '+Scene.clockTime(bestTimes[i]):i===5?'Extreme':i===1&&records.length?'Best '+dist(records[0]):'Select mission')+'<i>→</i></b></span>'
+    if(i===5)Scene.horizon.badge(b.firstChild)
+    else b.firstChild.style.backgroundImage='url('+artwork[Flight.destinations[i]]+')'
     let touchPreview=false
     b.onpointerenter=e=>{
       if(e.pointerType==='touch')return
@@ -377,13 +434,17 @@ function transportFrame(ms){
   Sound.haul(elapsed)
   return true
 }
-function reset(n=flight.mission,retry=false){
+function reset(n=flight.mission,retry=false,practice=false){
   Scene.certificate.reset()
   Scene.debrief.clear()
   Scene.race.reset()
   menu(false)
   if(booth){acc=0;Sound.handoff()}
   flight=retry&&flight.recovered&&!flight.success?Flight.checkpoint(flight):Flight.make(n)
+  if(practice){
+    flight=Flight.checkpoint(flight)
+    beginRescue(flight,true,query.has('flyby'))
+  }else if(flight.phase==='rescue')beginRescue(flight)
   Control.reset()
   lastText='';retryDelay=0;launching=true
   Scene.reset();hud(flight)
@@ -397,13 +458,24 @@ function press(id,action){
   if(booth&&flight.phase==='ready'&&action!=='burn')return
   if(choosingRocket()){openGarage();return}
   if(flight.phase==='recovered'&&retryDelay>0)return
+  if(flight.phase==='done'&&flight.horizon&&(!flight.success||flight.practice)){
+    if(action!=='burn'||retryDelay>0)return
+    const {practice,horizon}=flight
+    if(flight.success){reset(5,false,true);return}
+    flight=Flight.checkpoint(flight)
+    beginRescue(flight,practice,true,horizon)
+    return
+  }
   if(flight.phase==='done'){
     if(action!=='burn'||retryDelay>0)return
     reset(flight.mission,true)
     if(flight.recovered)return
   }
   if(booth&&flight.phase==='ready')document.activeElement?.blur()
-  if(action==='burn'&&!down('burn'))pendingTap=true
+  if(action==='burn'&&!down('burn')){
+    pendingTap=true
+    if(flight.horizon)Scene.horizon.escapePress(flight.horizon,performance.now()/1000)
+  }
   active.set(id,action);$(action).classList.add('held')
 }
 function release(id){
@@ -426,10 +498,14 @@ for(const action of controls){
 }
 window.addEventListener('keydown',e=>{
   if(booth?.board.visible||Scene.certificate.visible||Scene.race.visible)return
+  if(selecting&&panel==='settings'&&e.target.type==='range'){
+    if(e.code==='ArrowUp'||e.code==='ArrowDown')arrowFocus(e,'#subPage button,#subPage input')
+    if(e.code!=='Escape'&&e.code!=='KeyM')return
+  }
   if(booth&&!selecting&&!paused&&rolloutStart===null&&flight.phase==='ready'&&!countTicks&&!active.size&&
     (e.target!==$('callsign')||['ArrowUp','ArrowDown'].includes(e.code))&&
     arrowFocus(e,'#boothPad button,#callsign,#burn,#otherMissions',$('burn')))return
-  if(booth&&e.target.matches?.('input'))return
+  if(booth&&e.target.matches?.('input:not([type=range])'))return
   if(selecting&&panel==='garage'){Scene.hangar.keyboard(e);return}
   if(e.ctrlKey||e.metaKey||e.altKey)return
   if(rolloutStart!==null){
@@ -453,11 +529,12 @@ window.addEventListener('keydown',e=>{
   if(navigate(e))return
   if(e.code==='Escape'){menu(!selecting);return}
   if(keys[e.code])press(e.code,keys[e.code])
-  if(e.code==='KeyR')reset()
+  if(e.code==='KeyR')restartFlight()
   if(e.code==='KeyP')pause(!paused)
 })
 window.addEventListener('keyup',e=>release(e.code))
-$('restart').onclick=()=>reset()
+function restartFlight(){reset(flight.mission,false,!!flight.practice)}
+$('restart').onclick=restartFlight
 $('pause').onclick=()=>pause(!paused)
 function backToBooth(fresh=false){
   if(fresh){
@@ -476,10 +553,10 @@ function backToBooth(fresh=false){
 $('missions').onclick=booth?()=>backToBooth(flight.phase!=='done'):()=>menu(true)
 $('nextPilot').onclick=()=>backToBooth(true)
 $('resume').onclick=()=>menu(false)
-$('nextLevel').onclick=()=>flight.mission===4?menu(true):chooseMission(flight.mission+1)
+$('nextLevel').onclick=()=>flight.mission===missionCount?menu(true,'routes'):chooseMission(flight.mission+1)
 for(const b of document.querySelectorAll('.tools button,#nextLevel,#resume'))b.addEventListener('click',()=>b.blur())
 function focusLost(){
-  Sound.silence();Sound.haul(null);clear()
+  Sound.silence();Sound.music(null);Sound.haul(null);clear()
   if(!selecting&&!['ready','done','recovered'].includes(flight.phase))pause(true)
 }
 window.addEventListener('blur',focusLost)
@@ -501,8 +578,51 @@ Scene.canvas.addEventListener('webglcontextrestored',()=>{
   Scene.reset()
   $('status').hidden=true
 })
+function beginRescue(s,practice=false,arrived=false,previous){
+  clear()
+  s.practice=practice
+  if(practice&&!previous&&query.has('landing')){
+    arrived=true
+    previous={retry:'landing',entrySpeed:1,entryX:.3,approachFuel:78,hits:0,passed:3,entryTime:16.5,entryEarth:24}
+  }
+  s.horizon=Scene.horizon.create(arrived,previous)
+  Control.reset()
+  Sound.horizon(null)
+  Sound.silence()
+  Scene.reset()
+}
+function rescueTick(s){
+  const h=s.horizon
+  if(s.phase==='done'){
+    retryDelay=Math.max(0,retryDelay-Flight.DT)
+    if(!s.success)s.time+=Flight.DT
+  }else s.time+=Flight.DT
+  const skip=!Scene.cinematics||h.stage==='jump'&&pendingTap
+  const beforeJump=h.jumpAge
+  Scene.horizon.step(h,down('burn')||pendingTap,Number(down('right'))-Number(down('left')),Flight.DT,skip)
+  // Count the same transit for cinematic, skipped and reduced-motion flights.
+  if(!s.practice&&skip)s.time+=Math.max(0,h.jumpAge-beforeJump-Flight.DT)
+  pendingTap=false
+  if(s.phase!=='done'&&(h.stage==='lost'||h.stage==='won')){
+    clear()
+    s.phase='done';s.success=h.stage==='won'
+    s.result=s.success?'Crew rescued':h.reason
+    s.score=s.success?Math.round(s.time*100)/100:0
+    retryDelay=Scene.cinematics?(h.capture?4.25:3):.45
+    if(booth&&s.success&&!s.practice)booth.finish(s)
+    else if(s.success&&!s.practice){
+      saveProgress()
+    }
+  }
+}
 function tick(){
   const s=flight,old=s.phase,mark=s.mark
+  if(s.horizon)return rescueTick(s)
+  if(s.mission===5&&old==='handoff'){
+    Flight.step(s,false,0)
+    if(s.phase==='rescue')beginRescue(s)
+    return
+  }
   // Count down on the pad. No fuel, wind or mission time until ignition.
   if(old==='ready'){
     if(!down('burn'))return
@@ -530,10 +650,10 @@ function tick(){
   pendingTap=false
   if(old==='transfer'&&s.mark>mark)Sound.theme([554,880],.2)
   if(s.phase==='ascent'&&(!s.power||steer))launching=false
-  if(aboveZone&&s.h<=Flight.zone(s)&&s.phase==='return'&&s.fuel>0)Sound.theme([659,880])
+  if(aboveZone&&s.phase==='return'&&s.h<=Flight.zone(s)&&s.fuel>0)Sound.theme([659,880])
   if(old!==s.phase){
     if(cut)Scene.debrief.cut(cut)
-    if(booth&&old==='ready'&&s.mission===1)booth.begin()
+    if(booth&&old==='ready')booth.begin(s.mission)
     if(['coast','separation','approach','injection'].includes(s.phase))Sound.theme([660,880])
     if(s.phase==='ascent')Sound.tone(164,.35)
     if(s.phase==='recovered'){clear();retryDelay=.35;Sound.theme([554,660,831])}
@@ -549,7 +669,7 @@ const ice='#83fff0',cream='#fff9e6',amber='#ffc15e'
 function tell(stage,title,hint,control,color=cream,summary=''){
   if(lastText!==title){
     if(title==='Hold brake'||title==='Tap brake'&&flight.mission===1)Sound.tone(640,.075)
-    if(title==='Release now')Sound.tone(820)
+    if(title==='Release now'||title==='Tap now')Sound.tone(820)
     $('headline').textContent=title;$('headline').setAttribute('aria-label',title);lastText=title
   }
   $('headline').style.color=color
@@ -576,10 +696,11 @@ function guidance(s,plan){
     if(countTicks)return tell('Pine Ridge  /  Launch control','Liftoff in '+countNumber(),
       'Keep holding through liftoff. Release now to cancel.','Hold thrust',ice)
     const climb=solo?Math.floor((1-plan.cutFuel/s.cap)*100):0
-    const hint=solo?'Aim for '+dist(plan.cutPeak)+'. Spend up to '+climb+'% on the climb. Save '+(100-climb)+'% for landing.':'Hold thrust. Use A and D to match the tilt target up to 100 km. Recover the booster, then fly the '+(s.mission===3?'crew capsule.':'lander.')
+    const hint=solo?'Aim for '+dist(plan.cutPeak)+'. Spend up to '+climb+'% on the climb. Save '+(100-climb)+'% for landing.':'Hold thrust. Use A and D to match the tilt target up to 100 km. Recover the booster, then fly the '+(s.mission===5?'rescue lander.':s.mission===3?'crew capsule.':'lander.')
     return tell('Mission 0'+s.mission+'  /  Pine Ridge',names[s.mission],hint,'Hold to launch',cream,solo&&records.length?'Best safe altitude   '+dist(records[0]):'')
   }
   if(s.phase==='done'){
+    if(booth&&!solo&&s.success)return tell(s.result,booth.clockTime(s.time),booth.result(),'Fly again',ice)
     const stats=(earth&&!s.success?'Peak '+dist(s.peak)+'  ·  ':'')+(dock?'Closing ':s.success?'Landing ':'Impact ')+hintSpeed(s)+' m/s  ·  Offset '+Math.abs(s.x).toFixed(1)+' m'
     if(booth&&solo&&s.success)return tell('Altitude Run',booth.format(s.score),booth.result(),'Hold to retry',ice,
       'Landing '+Math.abs(s.vy).toFixed(3)+' m/s  ·  Offset '+Math.abs(s.x).toFixed(3)+' m')
@@ -594,28 +715,30 @@ function guidance(s,plan){
       'Hard landing':plan?.cutoffLost?'Save at least '+plan.limitPct.toFixed(2)+'% landing fuel before you coast.':Scene.debrief.advice,
       'Off target':'Steer between the cyan marks with A and D.',
       'Too much drift':'Tap the opposite arrow to cancel sideways drift.',
-      'Missed separation':'Keep holding launch until the payload separates at 100 km.',
+      'Missed separation':'Hold to 100 km. Let go, then tap in the cyan band.',
       'Missed port':'Line up with the ring. Countersteer to stop drifting.',
       'Approach too fast':'Tap the brake until closing speed is at most 0.55 m/s.'
     }
     if(booth&&solo)return tell('Altitude Run  /  No score',s.result,reasons[s.result],'Hold to retry',amber,stats)
     return tell(s.recovered?'Booster saved':'Flight ended',s.result,reasons[s.result],s.recovered?s.arrived?'Retry approach':'Retry transfer':'Hold to retry',amber,s.recovered&&!s.arrived?'Speed '+s.speed.toFixed(1)+' m/s  ·  '+Math.round(s.progress/Flight.routeInfo(s).track.length*100)+'% flown':s.result.startsWith('Missed')&&earth?'Peak '+dist(s.peak):stats)
   }
-  if(s.phase==='recovered')return tell(stage,'Booster recovered','Touchdown at '+s.recoverySpeed.toFixed(2)+' m/s. Take control of the '+(s.mission===3?'crew capsule.':'lander.'),'Continue',ice)
+  if(s.phase==='recovered')return tell(stage,'Booster recovered','Touchdown at '+s.recoverySpeed.toFixed(2)+' m/s. Take control of the '+(s.mission===5?'rescue lander.':s.mission===3?'crew capsule.':'lander.'),'Continue',ice)
+  if(s.phase==='handoff'&&s.mission===5)return tell(stage,'Signal acquired','Engineer Mira is stranded on Nix.','Connecting',ice)
   if(s.phase==='handoff')return tell('Booster secured','Tracking payload','Follow the cyan rings with A and D.','Connecting',ice)
   if(s.phase==='injection'||s.phase==='transfer'){
     const r=Flight.routeInfo(s)
     const dir=r.lead>0?'right':'left'
     const aligned=Math.abs(r.lead)<(r.final?1.35:1.9)
     const aim=aligned?'On course':'Steer '+dir
-    const name=r.track.title
+    const gate=s.mark>0&&s.elapsedFlight-s.crossedAt<1.25?'  ·  Last ring '+Math.round(s.gates[s.mark-1]*100)+'%':''
+    const name=r.track.title+gate
     if(s.phase==='injection')return tell(name+'  /  Departure','Fly through the rings','Hold thrust and steer '+dir+' to the first ring.','Hold thrust',ice)
     if(!r.final){
       const closing=s.mark+1===r.track.marks.length
-      const full=s.speed>=Flight.VMAX-.01
+      const full=s.speed>=r.cruise-.01
       const title=s.speed<1.2?'Hold thrust':aim
       return tell(name+'  /  Gate '+(s.mark+1)+' of '+r.track.marks.length,title,
-        closing?'Release thrust after this ring.':full?'Release to coast. Use A and D to steer.':'Hold thrust to build speed. Use A and D to steer.',
+        closing?'Release thrust after this ring.':full?'Coast. Center each ring to keep your speed.':'Hold thrust. Center each ring to keep your speed.',
         full?'Coast':'Hold thrust',aligned?ice:cream)
     }
     const safe=s.speed<=r.track.limit
@@ -642,13 +765,32 @@ function guidance(s,plan){
       const goal=Flight.pitchTarget(s.h),error=goal-s.pitch
       const turn=Math.abs(error)>2.25
       const title=turn?'Tilt '+(error>0?'right':'left'):s.h<520?'Climb to 100 km':'On course'
-      return tell(layer+'  /  Ascent',title,s.h<520?'Hold thrust. Steer right as the target moves.':'Hold thrust. Keep the needle in the cyan band.',s.power?'Hold thrust':'Resume thrust',turn?amber:ice)
+      const tip=s.h<520?'Hold thrust. Steer right as the target moves.':s.h<68000?'Hold thrust. Match the tilt for a faster transfer.':'At 100 km, let go. Then tap in the cyan band.'
+      return tell(layer+'  /  Ascent',title,tip,s.power?'Hold thrust':'Resume thrust',turn?amber:ice)
     }
     if(plan.cue==='risk')return tell('Landing at risk','Release now','You’re burning the landing reserve.','Release','#ff866a')
     if(plan.cue==='release')return tell('Save landing fuel','Release now','Coast to the predicted peak.','Release',amber)
-    return tell('Altitude run  /  '+layer,'Release in '+(Math.ceil((plan.burnLeft-.5)*10)/10).toFixed(1)+' s','Cyan fuel is for landing.','Hold thrust')
+    const tilt=plan.tiltDir?'Tilt '+(plan.tiltDir>0?'right':'left')+' · Losing efficiency':'Keep the marker in cyan'
+    return tell('Altitude run  /  '+layer,'Release in '+(Math.ceil((plan.burnLeft-.5)*10)/10).toFixed(1)+' s',
+      s.time<2.5?'Use A / D to match the tilt target.':tilt,'Hold thrust',plan.tiltDir?amber:cream)
   }
-  if(s.phase==='separation')return tell('100 km  /  Space','Stage separation','Release thrust. The payload continues to orbit.','Release',ice)
+  if(s.phase==='staging'){
+    const {center,band}=Flight.splitWindow
+    const delta=center-s.stageTime,late=delta < -band
+    const stage='100 km  /  Payload separation'
+    if(s.wasDown)return tell(stage,'Release thrust','Let go first. Tap again in the cyan band.','Let go',amber)
+    if(delta>band)return tell(stage,'Wait for cyan','Tap when the marker reaches the center.','Separate',cream)
+    if(late)return tell(stage,'Late separation','Tap before the backup fires.','Separate',amber)
+    return tell(stage,'Tap now','Detach the payload.','Separate',ice)
+  }
+  if(s.phase==='separation'){
+    const {label,offset,backup}=s.split
+    const tip=backup?'Window missed. Correcting course.':Math.abs(offset)<=Flight.splitWindow.band?
+      'Payload on course. No correction needed.':Math.abs(offset).toFixed(2)+' s '+(offset<0?'early':'late')+'  ·  Correcting course'
+    return tell('100 km  /  Space',label,tip,s.wasDown?'Release':'Coasting',backup||Math.abs(offset)>Flight.splitWindow.band?amber:ice)
+  }
+  if(s.phase==='coast'&&s.stageTime<s.split?.correction&&Math.abs(s.split.offset)>Flight.splitWindow.band)
+    return tell(stage,'Correcting course',(s.split.correction-s.stageTime).toFixed(1)+' s to stabilize the payload.','Coasting',amber)
   if(solo&&!s.fuel&&['coast','entry'].includes(s.phase))return tell('Propellant depleted','Out of fuel','Release sooner on the next flight.','Empty',amber)
   if(solo&&(s.phase==='coast'||s.phase==='entry')){
     const dir=Flight.padCorrection(s)
@@ -716,7 +858,7 @@ function instruments(s,plan,pct){
       if($('reserveRisk').textContent!==warning)$('reserveRisk').textContent=warning
     }
     const down=s.phase==='return'
-    dir=booth&&s.phase==='ascent'?0:Flight.padCorrection(s)
+    dir=s.phase==='ascent'?plan.tiltDir:Flight.padCorrection(s)
     left=down?(plan.taps?plan.taps+' tap'+(plan.taps===1?'':'s')+' est.':plan.impact>5?'Too fast':'Coast to pad'):dist(plan.peak)
     const forecast=s.phase==='ascent'?'Peak if released':s.phase==='coast'?'Projected peak':down?'Braking':'Peak altitude'
     if($('forecastLabel').textContent!==forecast)$('forecastLabel').textContent=forecast
@@ -759,11 +901,46 @@ function instruments(s,plan,pct){
   guide.style.setProperty('--pin',needle+'%')
 }
 function hud(s){
+  $app.classList.toggle('deepSpace',!!s.horizon)
+  if(s.horizon){
+    const caption=paused||selecting?'':Sound.horizon(s.horizon)
+    Scene.horizon.hud(s,paused,caption,tell,bestTimes[5],retryDelay)
+    if(booth){
+      booth.update(s,paused,0)
+      $('nextLevel').hidden=true
+      $('met').textContent='T+'+booth.clockTime(s.time)
+      if(!paused&&s.success)tell('Crew rescued',booth.clockTime(s.time),booth.result(),retryDelay>0?'Stand by':'Fly again',ice,
+        'Mira aboard  ·  '+s.horizon.fuel.toFixed(1)+'% fuel  ·  '+s.retries+(s.retries===1?' retry':' retries'))
+    }
+    return
+  }
+  if($('telemetry').dataset.horizon){
+    delete $('telemetry').dataset.horizon
+    $('speedUnit').textContent='m/s'
+    $('vel').style.color=$('telemetry').style.color=''
+    $('burn').classList.remove('escapeBurn','nitro')
+    $app.classList.remove('closing','captured','returned','jumping','prejump','canCoast')
+  }
   const plan=Flight.hudPlan(s)
-  const p=Flight.planets[s.body],dock=s.body==='iss'
+  const p=Flight.planets[s.body]||Flight.planets.earth,dock=s.body==='iss'
   const fuel=100*s.fuel/(s.separated&&s.body==='earth'?s.stagingFuel||1:s.cap)
   const pct=s.success?fuel.toFixed(1):Math.min(100,Math.ceil(fuel))
-  const returning=s.phase==='return',active=!paused&&['return','ascent','entry','coast','separation'].includes(s.phase)
+  const returning=s.phase==='return',active=!paused&&['return','ascent','entry','coast','staging','separation'].includes(s.phase)
+  const meter=$('splitMeter')
+  const climbing=s.mission===1&&s.phase==='ascent'&&plan.cue==='climb'
+  meter.hidden=paused||!(climbing||s.phase==='staging')
+  if(climbing){
+    meter.style.setProperty('--target',(50+Flight.climbTarget(s.time)*2.4)+'%')
+    meter.style.setProperty('--zone','14.4%')
+    meter.style.setProperty('--cursor',(50+s.pitch*2.4)+'%')
+    meter.classList.toggle('aligned',!plan.tiltDir)
+  }else if(!meter.hidden){
+    meter.style.removeProperty('--target')
+    const {center,band,end}=Flight.splitWindow
+    meter.style.setProperty('--zone',200*band/end+'%')
+    meter.style.setProperty('--cursor',100*s.stageTime/end+'%')
+    meter.classList.toggle('aligned',Math.abs(s.stageTime-center)<=band)
+  }
   const showSpeed=returning&&!paused&&!dock&&s.fuel>0&&s.h<=Flight.zone(s)&&!(s.wasDown&&!s.burst)
   $app.classList.toggle('flying',active||!paused&&['injection','transfer','approach','handoff'].includes(s.phase))
   $app.classList.toggle('remoteNotice',s.body!=='earth'&&!paused)
@@ -777,7 +954,8 @@ function hud(s){
   const seconds=Math.floor(s.time+1e-6)
   vals.met=countTicks?'T−00:00:0'+countNumber():'T+'+[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
     .map(n=>String(n).padStart(2,'0')).join(':')
-  const enRoute=s.recovered&&!s.arrived&&s.body!=='earth'
+  if(booth&&s.mission>1&&!countTicks)vals.met='T+'+booth.clockTime(s.time)
+  const enRoute=s.recovered&&!s.arrived&&s.body!=='earth'&&s.mission!==5
   const lateral=enRoute?s.slip:s.vx
   vals.drift='Drift '+lateral.toFixed(dock&&!enRoute?2:1)+' m/s'
   if(enRoute){
@@ -797,20 +975,20 @@ function hud(s){
     $('rate').style.color=speedColor
     $('needle').style.left=Math.min(100,100*Math.abs(s.vy)/scale)+'%'
   }
-  const site=Flight.destinations[s.mission]
+  const site=s.mission===5?'earth':Flight.destinations[s.mission]
   $('explore').disabled=!['ready','done'].includes(s.phase)
   $('explore').dataset.site=site
   $('explore').title='Explore '+titles[site]
   $('explore').setAttribute('aria-label',$('explore').title)
   $('nextLevel').hidden=!!booth||paused||!s.success
   $('certificateOpen').hidden=paused||!s.success
-  $('nextLevel').textContent=s.mission===4?'All missions':'Next  ·  '+names[s.mission+1]+'  →'
+  $('nextLevel').textContent=s.mission===missionCount?'All missions':'Next  ·  '+names[s.mission+1]+'  →'
   const arrow=v=>Math.abs(v)<.05?'·':v<0?'←':'→'
   const speed=v=>arrow(v)+' '+Math.abs(v).toFixed(dock?2:1)
   let info=''
   if(active){
     if(s.mission===1&&s.phase!=='return')info=s.h>=1000?Math.round(s.warp)+'× flight time':''
-    else if(s.phase==='ascent'&&s.h>50)info=''
+    else if(s.phase==='ascent'&&s.h>50||s.phase==='staging')info=''
     else if(!returning&&s.mission!==1)info='<b>Stage 01 / 02</b>\n'+(s.phase==='separation'?'Separated':Math.round(s.warp)+'× flight time')
     else{
       info='<b>'+(s.body==='moon'||dock?'Offset '+speed(s.x)+' m':'Wind '+speed(s.wind)+' m/s')+'</b>'
@@ -833,6 +1011,7 @@ const handoff=booth?.sessionTimer(touched=>{
   if(paused)return 'pause'
   if(flight.phase==='done')return 'result'
   if(flight.phase==='recovered')return 'waiting'
+  if(['ready','deck'].includes(flight.horizon?.stage))return 'waiting'
   if(!active.size&&flight.phase==='injection')return 'waiting'
   if(!active.size&&flight.phase==='transfer'){
     // One tap can leave the probe crawling for minutes. Use the full leg
@@ -849,16 +1028,27 @@ function frame(ms){
   if(booth&&booth.attract.update(ms,handoff.untouched&&!selecting&&!paused&&!booth.chosen&&
       flight.mission===1&&flight.phase==='ready'&&!countTicks&&rolloutStart===null&&
       !booth.board.visible&&!Scene.certificate.visible&&!$('flagDialog').open&&!booth.inspecting())){
+    Sound.music(null)
     prev=ms;requestAnimationFrame(frame);return
   }
-  if(booth?.board.visible||Scene.certificate.visible||Scene.race.visible){prev=ms;requestAnimationFrame(frame);return}
+  if(booth?.board.visible||Scene.certificate.visible||Scene.race.visible){
+    Sound.music(Scene.certificate.visible?'landing':null)
+    prev=ms;requestAnimationFrame(frame);return
+  }
   if(rolloutStart!==null){
     prev=ms
-    if(transportFrame(ms)){requestAnimationFrame(frame);return}
+    if(transportFrame(ms)){
+      Sound.music(musicCue(flight,false,0,true))
+      requestAnimationFrame(frame);return
+    }
   }
   const dt=paused||selecting||!prev?0:Math.max(0,Math.min(.1,(ms-prev)/1000))
   prev=ms;acc+=dt
   while(acc>=Flight.DT){tick();acc-=Flight.DT}
+  // Read the completed physics tick so the score and the radio hear a
+  // countdown, boundary crossing or touchdown on the same frame.
+  const screen=selecting?(panel==='routes'?previewMission:true):false
+  Sound.music(paused?null:musicCue(flight,screen,countTicks))
   const engine=flight.power||.72*Scene.trackerPower(flight)
   if(lastEngine!==engine&&!paused&&!selecting){lastEngine=engine;Sound.motor(engine)}
   if(selecting){
@@ -875,6 +1065,10 @@ function frame(ms){
 window.addEventListener('resize',Scene.resize)
 Scene.resize()
 menu(!valid(first))
+if(first===5&&query.has('practice')){
+  flight=Flight.checkpoint(flight)
+  beginRescue(flight,true,query.has('flyby'))
+}
 if(booth)hud(flight)
 if(query.has('hangar')&&selecting){
   openGarage()

@@ -1,0 +1,180 @@
+// Offline end-to-end smoke test. Run after node build.mjs.
+// CAPTURE=1 saves real game frames. PORTRAIT=1 uses a phone viewport.
+const {chromium}=require('playwright-core')
+const {mkdirSync}=require('node:fs')
+const {pathToFileURL}=require('node:url')
+const path=require('node:path'),assert=require('node:assert/strict')
+const {pilot}=require('./pilot.cjs')
+const {horizonPilot}=require('./horizon.test.js')
+const portrait=!!process.env.PORTRAIT
+const base=pathToFileURL(path.resolve(__dirname,'../index.html')).href
+const out=path.resolve(__dirname,'screenshots')
+async function run(browser){
+  const page=await browser.newPage({offline:true,hasTouch:true,reducedMotion:'no-preference',viewport:portrait?{width:390,height:844}:{width:1280,height:720}})
+  const errors=[]
+  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,240))})
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,820))}})
+  await page.addInitScript({content:'window.requestAnimationFrame=()=>0;window.choose='+pilot.toString()+';window.rescue='+horizonPilot.toString()})
+  async function open(suffix){
+    await page.goto(base+suffix)
+    await page.waitForFunction(()=>window.Scene&&typeof flight!=='undefined',null,{polling:100,timeout:12000})
+    await page.evaluate(()=>{
+      window.k=0;window.last=-60;window.keysHeld={}
+      window.fly=(target,at=0,fall=false)=>{
+        for(let i=0;i<8000;i++){
+          const h=flight.horizon
+          if((h?h.stage:flight.phase)===target&&(h||flight).stageTime>=at)break
+          if(i===7999)throw Error('Failed to reach '+target+' from '+(h?.stage||flight.phase)+' '+flight.result)
+          const cmd=h?rescue(h):choose(flight,k,last)
+          if(h&&(fall||h.stage==='jump'))cmd.burn=false
+          if(cmd.burn)last=k
+          for(const [code,down] of Object.entries({Space:cmd.burn,KeyA:cmd.dir<0,KeyD:cmd.dir>0})){
+            if(!!keysHeld[code]!==down)window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}))
+            keysHeld[code]=down
+          }
+          k++
+          for(let j=0;j<4;j++)tick()
+        }
+      }
+      window.paint=()=>{
+        hud(flight)
+        Scene.draw(flight,1/30,launching,countTicks/secondTicks)
+        return [flight.phase,flight.time.toFixed(1),flight.horizon?.stage,flight.horizon?.crew]
+      }
+    })
+  }
+  async function snap(name,draw=true){
+    if(draw)console.log(name,...await page.evaluate(()=>paint()))
+    if(process.env.CAPTURE){
+      mkdirSync(out,{recursive:true})
+      await page.screenshot({path:path.join(out,(portrait?'phone-':'')+'horizon-'+name+'.png')})
+    }
+    assert.deepEqual(errors.map(m=>m.slice(0,350)),[])
+  }
+  await open('?mission=5&practice&landing')
+  assert.equal(await page.evaluate(()=>flight.horizon.stage),'entry')
+  await page.evaluate(()=>fly('deck'))
+  await page.keyboard.press('Space')
+  await page.evaluate(()=>{for(let i=0;i<16;i++)tick()})
+  await page.keyboard.press('Space')
+  await page.evaluate(()=>fly('escape',1.35))
+  assert.ok(await page.evaluate(()=>flight.horizon.nitro>0))
+  await snap('nitro')
+  await page.evaluate(()=>fly('won',4))
+  assert.deepEqual(await page.evaluate(()=>[flight.practice,flight.success,flight.horizon.crew,completed.includes(5)]),[true,true,true,false])
+  await open('?mission=5&practice&landing')
+  await page.evaluate(async()=>{
+    const {PerspectiveCamera}=await import('three')
+    const set=PerspectiveCamera.prototype.setViewOffset
+    window.shifts=[]
+    PerspectiveCamera.prototype.setViewOffset=function(w,h,x,y,...rest){
+      if(h===1)shifts.push([x,y])
+      return set.call(this,w,h,x,y,...rest)
+    }
+  })
+  await page.evaluate(()=>fly('deck'))
+  await page.evaluate(()=>fly('deck',16,true))
+  await snap('urgent')
+  assert.ok(await page.locator('#rescueClock.urgent').isVisible())
+  const shifts=await page.evaluate(()=>{
+    tick();paint()
+    Scene.cinematics=false
+    tick();paint()
+    Scene.cinematics=true
+    return window.shifts
+  })
+  assert.equal(shifts.length,2,'disabled cinematics must leave the camera steady')
+  assert.notDeepEqual(shifts[0],shifts[1])
+  assert.ok(shifts.flat().every(v=>Math.abs(v)<.007))
+  await page.keyboard.press('p')
+  assert.ok(await page.evaluate(()=>{hud(flight);return paused&&$('rescueClock').hidden}))
+  await page.keyboard.press('p')
+  await page.evaluate(()=>fly('lost',1.6,true))
+  assert.equal(await page.evaluate(()=>flight.horizon.capture),'crew')
+  await snap('crew-loss')
+  await open('?mission=5&practice&flyby')
+  await page.evaluate(()=>{fly('approach',.1);fly('lost',1.86,true)})
+  assert.equal(await page.evaluate(()=>flight.horizon.capture),'mira')
+  await snap('mira-loss')
+  await page.evaluate(()=>fly('lost',3.98,true))
+  await snap('mira-gone')
+  await open('?mission=5&practice')
+  assert.equal(await page.evaluate(()=>flight.practice),true)
+  const zooms=await page.evaluate(async()=>{
+    const {exitView}=await import('interstellar')
+    return [6.86,7.25,7.9,8.6,9].map(exitView)
+  })
+  assert.ok(zooms[0].near<.2&&zooms[0].near<zooms[0].far)
+  for(let i=1;i<zooms.length;i++){
+    assert.ok(zooms[i].near>zooms[i-1].near&&zooms[i].far>zooms[i-1].far)
+  }
+  assert.equal(zooms.at(-1).near,1)
+  assert.equal(zooms.at(-1).far,1)
+  await snap('orbit')
+  // The tap that engages the drive must not also skip the jump.
+  const tap=async()=>{
+    const button=await page.locator('#burn').boundingBox()
+    await page.touchscreen.tap(button.x+button.width*.5,button.y+button.height*.5)
+    await page.evaluate(()=>{tick();hud(flight)})
+  }
+  await tap()
+  assert.equal(await page.evaluate(()=>flight.horizon.stage),'jump')
+  await tap()
+  assert.deepEqual(await page.evaluate(()=>[flight.horizon.stage,flight.horizon.fuel,flight.horizon.arrived]),['approach',100,true])
+  await page.keyboard.press('r')
+  assert.deepEqual(await page.evaluate(()=>[flight.practice,flight.horizon.stage,flight.time]),[true,'ready',0])
+  await page.keyboard.press('Space')
+  await page.evaluate(()=>tick())
+  await page.keyboard.press('Space')
+  await page.evaluate(()=>tick())
+  assert.equal(await page.evaluate(()=>flight.horizon.stage),'approach')
+  await page.keyboard.press('r')
+  await page.keyboard.down('Space')
+  await page.evaluate(()=>{for(let i=0;i<60;i++)tick()})
+  await page.keyboard.up('Space')
+  await page.keyboard.press('p')
+  assert.equal(await page.evaluate(()=>paused),true)
+  await page.keyboard.press('p')
+  for(const at of [1.4,3.23,4.3,5.3,6.8,6.96,7.25,7.9,8.6]){
+    await page.evaluate(at=>fly('jump',at),at)
+    await snap('jump'+Math.round(at*100))
+    assert.deepEqual(await page.evaluate(()=>[flight.horizon.fuel,flight.horizon.crew,flight.horizon.time]),[100,false,0])
+  }
+  await page.evaluate(()=>fly('approach',5.9))
+  await snap('belt')
+  for(const [stage,at] of [['approach',14],['entry',1],['entry',3.3],['landing',1.8]]){await page.evaluate(([s,t])=>fly(s,t),[stage,at]);await snap(stage+Math.round(at*10))}
+  await page.evaluate(()=>fly('lost',1.3,true))
+  await snap('capture')
+  await page.evaluate(()=>fly('lost',3.8,true))
+  await snap('lost')
+  await page.keyboard.up('Space')
+  await page.keyboard.press('Space')
+  assert.deepEqual(await page.evaluate(()=>[flight.practice,flight.horizon.stage,flight.time>27,flight.horizon.fuel===flight.horizon.approachFuel,flight.horizon.arrived]),[true,'entry',true,true,true])
+  await page.evaluate(()=>{menu(true,'routes');previewRoute(5);Scene.title(400,'horizon')})
+  await snap('picker',false)
+  assert.equal(await page.locator('.route').count(),5)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await page.evaluate(()=>{if(rolloutStart!==null)endRollout()})
+  assert.deepEqual(await page.evaluate(()=>[flight.mission,flight.phase]),[5,'ready'])
+  await snap('pad')
+  for(const [stage,at] of [['separation',.9],['recovered',.1],['handoff',1.85],['handoff',2.75],['ready',0],['approach',2],['entry',2],['landing',4.8],['boarding',.6],['boarding',1.69],['boarding',2.56],['boarding',3.5],['boarding',4.4],['deck',0],['escape',1.5],['escape',5],['escape',11],['won',4]]){
+    await page.evaluate(([stage,at])=>fly(stage,at),[stage,at])
+    await snap(stage+Math.floor(at))
+  }
+  assert.deepEqual(await page.evaluate(()=>[flight.success,flight.horizon.crew,completed.includes(5),flight.time>75,bestTimes[5]===flight.score]),[true,true,true,true,true])
+  await page.evaluate(()=>reset(1))
+  await snap('reset')
+  await page.evaluate(()=>fly('ascent',6.4))
+  await snap('tilt')
+  assert.ok(await page.isVisible('#splitMeter'))
+  assert.ok(await page.evaluate(()=>Math.abs(flight.pitch)>4))
+  assert.equal(await page.evaluate(()=>$('app').classList.contains('deepSpace')),false)
+  assert.deepEqual(errors,[])
+  console.log('Passed practice, jump, keyboard and touch skip, pause, capture, retry, selection, booster recovery, rescue and escape and reset')
+}
+;(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+  try{await run(browser)}finally{await browser.close()}
+})().catch(e=>{console.error(String(e.stack).slice(0,1250));process.exitCode=1})

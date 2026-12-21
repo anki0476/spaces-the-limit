@@ -56,12 +56,18 @@ export const debrief={
       $('impact').textContent=hintSpeed(s)+' m/s'
       $('speedLimit').textContent='Limit '+limits.safe+' m/s'
       $('fuelLeft').textContent=(100*s.fuel/(s.separated&&s.body==='earth'?s.stagingFuel||1:s.cap)).toFixed(1)+'%'
-      $('flightDuration').textContent=s.time.toFixed(1)+' s total'
+      $('flightDuration').textContent=ok&&!solo&&standing?.rank&&s.split?s.split.label.replace('separation','split'):s.time.toFixed(solo?1:2)+' s total'
       $('accuracy').classList.toggle('miss',Math.abs(s.x)>limits.limit)
       $('impact').classList.toggle('miss',Math.abs(s.vy)>limits.safe)
       $('fuelLeft').classList.toggle('miss',!ok&&!s.fuel)
     }
-    const {delta,rise}=ok&&solo?comparison(s.score,standing):{}
+    let {delta,rise}=ok&&solo?comparison(s.score,standing):{}
+    if(ok&&!solo&&standing?.previous?.time){
+      const prior=standing.previous
+      const diff=Math.round(prior.time*100)-Math.round(s.time*100)
+      delta=diff?(Math.abs(diff)/100).toFixed(2)+' s '+(diff>0?'faster than your best':'behind your best'):'Matched your best time'
+      rise=prior.rank>standing.rank?'#'+prior.rank+' → ':''
+    }
     $('bestDelta').hidden=!delta
     $('bestDelta').textContent=delta||''
     $('rankRise').hidden=!rise

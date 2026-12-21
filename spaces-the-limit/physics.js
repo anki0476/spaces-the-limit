@@ -2,6 +2,18 @@
 const Flight = (()=>{
   const DT=1/120, LIMIT=9, SAFE_Y=5, SAFE_X=4, BURST_TICKS=36
   const KARMAN=100000
+  const splitWindow={center:1.6,band:.18,end:3.2}
+  function separate(s,backup=false){
+    const offset=s.stageTime-splitWindow.center
+    const outside=Math.max(0,Math.abs(offset)-splitWindow.band)
+    // Early separation needs the unused part of the window to settle, too.
+    // Spend the correction in real flight before accelerating the coast clock.
+    const correction=Math.max(0,-offset)+outside*(offset<0?1.65:.56)+(backup?.65:0)
+    const label=backup?'Backup separation':outside<1e-8?'Clean separation':offset<0?'Early separation':'Late separation'
+    s.split={offset,backup,correction,label}
+    s.separated=true;s.releasePitch=s.pitch;s.releaseHeight=s.h
+    change(s,'separation')
+  }
   const planets={
     earth:{g:9.80665,r:6371000,limit:LIMIT,safe:SAFE_Y,drift:SAFE_X,zone:46,bottom:31},
     mars:{g:3.71,r:3389500,limit:6,safe:3.6,drift:2.7,zone:34,bottom:25},
@@ -9,13 +21,14 @@ const Flight = (()=>{
     // Short-range relative motion in the station frame, +h away from the port.
     iss:{g:0,r:1,limit:1.1,safe:.55,drift:.55,zone:8,bottom:3}
   }
-  const names=['','Altitude run','Mars delivery','ISS rendezvous','Moon landing']
-  const destinations=['','earth','mars','iss','moon']
+  const names=['','Altitude run','Mars delivery','ISS rendezvous','Moon landing','Event Horizon']
+  const destinations=['','earth','mars','iss','moon','horizon']
   function make(mission=1){
     const cap=mission===1?124:122
     return {mission,body:'earth',phase:'ready',time:0,elapsed:0,x:0,h:0,vx:0,vy:0,peak:0,peakSpeed:0,
       fuel:cap,cap,power:0,rcs:0,tilt:0,score:0,result:'',wind:0,burst:0,pulses:0,wasDown:false,
-      separated:false,recovered:false,success:false,firstBrake:null,warp:1,stageTime:0,pitch:0,orbitalSpeed:0,arrived:false}
+      separated:false,recovered:false,success:false,firstBrake:null,warp:1,stageTime:0,pitch:0,orbitalSpeed:0,arrived:false,
+      tracked:0,tiltMatch:1,tiltWaste:0,gates:[],retries:0}
   }
   function change(s,phase){
     // The cutoff limit applies to fuel saved on ascent, never to fuel spent braking.
@@ -69,7 +82,7 @@ const Flight = (()=>{
   function burnTrial(ticks){
     const copy=make()
     copy.phase='ascent'
-    for(let i=0;i<ticks&&copy.phase==='ascent';i++){copy.time+=DT;launch(copy,true)}
+    for(let i=0;i<ticks&&copy.phase==='ascent';i++){copy.time+=DT;copy.pitch=climbTarget(copy.time);launch(copy,true)}
     return copy
   }
   let soloTarget
@@ -98,7 +111,10 @@ const Flight = (()=>{
     if(s.mission!==1)return null
     const target=releasePoint(),flying=s.phase==='ascent'||s.phase==='coast'
     const probe=flying?predictApex(s):{...s}
-    const peak=probe.peak,band=soloZone(peak),burnLeft=target.time-s.time
+    // Near cutoff the ascent clock runs at 16x. Subtract the extra
+    // propellant already spent correcting a poor climb from the countdown.
+    const peak=probe.peak,band=soloZone(peak),burnLeft=target.time-s.time-s.tiltWaste/16
+    const tiltError=climbTarget(s.time)-s.pitch
     let reserve=budget(peak),tapIn=Infinity,taps=0,impact=Math.abs(s.vy)
     const returning=s.phase==='return'
     if(includeLanding&&(flying||returning||s.phase==='entry')&&probe.h>0){
@@ -140,7 +156,8 @@ const Flight = (()=>{
     const cutoffLost=(s.cutoffFuel??s.fuel)<target.minFuel
     const limitPct=100*target.minFuel/s.cap
     const plan={peak,reserve,margin,burnLeft,cutFuel:target.fuel,cutPeak:target.peak,cue,zone:band,
-      limitPct,cutoffLost,showLimit:flying||s.phase==='entry'||(returning&&(!s.pulses||cutoffLost))}
+      limitPct,cutoffLost,showLimit:flying||s.phase==='entry'||(returning&&(!s.pulses||cutoffLost)),
+      tiltDir:Math.abs(tiltError)>3?Math.sign(tiltError):0}
     if(includeLanding){plan.taps=taps;plan.tapIn=tapIn;plan.impact=impact}
     return plan
   }
@@ -180,6 +197,12 @@ const Flight = (()=>{
   // The moving flight director represents the curved path used during ascent.
   // Steering controls the thrust vector. The vertical component drives the
   // altitude integrator and the tangential component gives the payload its lead.
+  // One repeatable wind corridor for every competitive flight. The
+  // moving target starts after tower clearance and swings both ways.
+  function climbTarget(time){
+    const t=Math.max(0,time-3)
+    return 13*Math.sin(1.14*t)*Math.min(1,t)
+  }
   function pitchTarget(h){
     return Math.min(55,Math.max(0,55*Math.log1p(Math.max(0,h-520)/3800)/Math.log(1+99480/3800)))
   }
@@ -189,6 +212,9 @@ const Flight = (()=>{
     iss:{length:159,marks:[[47,6],[106,-4]],title:'ISS',limit:4}
   }
   const VMAX=20,ACCEL=7.8,BRAKE=6.3
+  // A small dead band covers the normal corrections of a digital controller.
+  // Good alignment preserves the available forward speed, never extra fuel.
+  const quality=(error,dead,edge)=>1-Math.min(1,Math.max(0,Math.abs(error)-dead)/(edge-dead))
   function routeInfo(s){
     const track=routes[s.body]
     const {mark,progress,speed,side,slip}=s
@@ -197,7 +223,7 @@ const Flight = (()=>{
     const left=track.length-progress
     const stop=Math.max(0,(speed**2-(track.limit*.77)**2)/(2*BRAKE))
     const brakeIn=(left-stop)/Math.max(speed,.01)
-    return {track,z,x,final,left,stop,brakeIn,offset:x-side,lead:x-side-slip*.36,
+    return {track,z,x,final,left,stop,brakeIn,cruise:s.cruise??VMAX,offset:x-side,lead:x-side-slip*.36,
       width:final?3.25:4.3,progress:progress/track.length}
   }
   function startCruise(s,skip=false){
@@ -205,9 +231,11 @@ const Flight = (()=>{
     s.recoveryTime=Math.max(0,s.stageTime-DT)
     s.recoveryX=s.x
     s.body=destinations[s.mission]
+    s.insertionLimit=VMAX*(.82+.18*s.tiltMatch)
+    s.cruise=s.insertionLimit
     Object.assign(s,{x:0,vx:0,h:0,vy:0,cap:55,fuel:55,wind:0,warp:1,tilt:0,
       progress:0,speed:0,side:0,slip:0,mark:0,canBrake:false,nudge:false,elapsedFlight:0})
-    change(s,skip?'injection':'handoff')
+    change(s,skip?(s.mission===5?'rescue':'injection'):'handoff')
   }
   function entryCorrection(s){
     const lead=s.x+s.entryDrift/3.1
@@ -253,9 +281,11 @@ const Flight = (()=>{
   }
   function checkpoint(s){
     const next=make(s.mission)
-    Object.assign(next,{time:s.time,peak:s.peak,recovered:true,separated:true,recoverySpeed:s.recoverySpeed})
+    Object.assign(next,{time:s.time,peak:s.peak,recovered:true,separated:true,recoverySpeed:s.recoverySpeed,
+      tiltMatch:s.tiltMatch,tracked:s.tracked,retries:s.retries+1,split:s.split})
     startCruise(next,true)
     if(s.arrived){
+      next.gates=s.gates.slice()
       next.elapsedFlight=s.elapsedFlight;next.speed=s.speed;next.side=s.side;next.slip=s.slip;next.progress=s.progress;next.mark=s.mark
       arrive(next)
       if(s.landingStart)Object.assign(next,s.landingStart,{landingStart:s.landingStart,warp:1,entryProgress:1})
@@ -264,7 +294,7 @@ const Flight = (()=>{
     return next
   }
   function transfer(s,thrust,steer){
-    const {track,z,x,final,width}=routeInfo(s)
+    const {track,z,x,final,width,cruise}=routeInfo(s)
     // Finite lateral impulse and damping in velocity-command mode.
     // Releasing steering removes drift but does not align the flight path.
     s.slip+=(steer*9-s.slip)*Math.min(1,DT*2.78)
@@ -278,7 +308,7 @@ const Flight = (()=>{
     const acceleration=braking?-BRAKE:ACCEL
     const drive=thrust&&(!final||s.canBrake)&&s.fuel>0
     const previous=s.speed
-    if(drive)s.speed=Math.max(0,Math.min(s.nudge?track.limit*.78:VMAX,previous+Math.sign(acceleration)*Math.min(s.fuel,Math.abs(acceleration)*DT)))
+    if(drive)s.speed=Math.max(0,Math.min(s.nudge?track.limit*.78:cruise,previous+Math.sign(acceleration)*Math.min(s.fuel,Math.abs(acceleration)*DT)))
     s.power=Number(previous!==s.speed)
     s.fuel=Math.max(0,s.fuel-Math.abs(s.speed-previous)-Math.abs(steer)*.25*DT)
     s.progress+=(s.speed+previous)*.5*DT
@@ -291,6 +321,12 @@ const Flight = (()=>{
         if(s.speed>track.limit)return finish(s,'Too fast to capture')
         arrive(s)
       }else{
+        // An off-axis crossing diverts forward momentum. Tighter passes
+        // preserve full speed. A new burn can recover speed after a clean gate.
+        const centering=quality(s.side-x,.6,width)
+        s.gates.push(centering)
+        s.cruise=s.insertionLimit*(.82+.18*centering)
+        s.speed*=.82+.18*centering
         s.mark++;s.crossedAt=s.elapsedFlight
         if(s.mark===track.marks.length)s.canBrake=false
       }
@@ -302,6 +338,17 @@ const Flight = (()=>{
     if(s.mission===1)s.wind*=Math.exp(-h/11500)
     // Crosswind response in the playable low-altitude corridor. RCS has
     // its own supply. In vacuum a pilot must cancel lateral momentum.
+    if(s.mission===1&&s.phase==='ascent'){
+      const prior=s.pitch
+      if(s.time>=3)s.pitch=Math.max(-20,Math.min(20,prior+steer*26*DT))
+      s.rcs=Math.sign(s.pitch-prior)
+      s.tilt=s.pitch*Math.PI/180
+      // The climb controls rotate the stack. Wind still carries the
+      // vehicle sideways until the pilot takes over translation on coast.
+      s.vx+=1.68*(s.wind-s.vx)*DT
+      s.x+=s.vx*DT
+      return
+    }
     const enabled=s.mission===1||!earth||s.phase==='return'&&h<180
     let a=0
     if(enabled){
@@ -358,7 +405,11 @@ const Flight = (()=>{
       return solo?Math.min(16,1+3.75*ramp):Math.min(9.5,1+3*ramp)
     }
     const transit=Math.max(1,.86*s.h/Math.max(1,Math.abs(s.vy)))
-    if(s.phase==='coast')return Math.min(solo?44:112,transit)
+    if(s.phase==='coast'){
+      const settle=s.split?.correction??0
+      if(s.stageTime<settle)return 1
+      return Math.min(solo?44:112,transit)
+    }
     return Math.min(solo?64:126,transit,1+Math.max(0,s.h-145)/60)
   }
   function launch(s,thrust){
@@ -370,9 +421,11 @@ const Flight = (()=>{
     s.warp=rate
     // Keep vertical integration below 84 ms in the accelerated solo profile.
     const count=Math.ceil(rate/(solo?10:2))
+    const loss=solo&&thrust?1-quality(s.pitch-climbTarget(s.time),3,18):0
+    const flow=1+.14*loss
     for(let j=0;j<count;j++){
       const dt=DT*rate/count
-      s.power=s.phase==='ascent'&&thrust?Math.min(1,s.fuel/dt):0
+      s.power=s.phase==='ascent'&&thrust?Math.min(1,s.fuel/(dt*flow)):0
       const m=solo?80000+1600*s.fuel:56000+2000*s.fuel+(s.separated?0:9000)
       // Expand the drag surface as air density increases. Reef the
       // decelerator under load so deployment cannot create a velocity jump.
@@ -380,14 +433,26 @@ const Flight = (()=>{
       const k=13.2/m*(1-fraction)+.0052*fraction
       const drag=Math.min(solo?160:109,k*Math.exp(-s.h/8500)*s.vy*s.vy)
       const motor=(solo?6000000:6420000)*s.power/m
-      const angle=s.pitch*Math.PI/180
+      if(!solo&&s.power&&s.h>520){
+        const alignment=quality(s.pitch-pitchTarget(s.h),.8,11)
+        s.tracked+=dt
+        s.tiltMatch+=(alignment-s.tiltMatch)*dt/s.tracked
+      }
+      // The solo target is the efficient thrust direction. A mismatch
+      // wastes propellant and reduces useful lift, even at equal burn time.
+      const angle=solo?0:s.pitch*Math.PI/180
       s.orbitalSpeed+=motor*Math.sin(angle)*dt
-      const a=motor*Math.cos(angle)-gravity('earth',s.h)-Math.sign(s.vy)*drag
-      s.fuel=Math.max(0,s.fuel-dt*s.power)
+      const a=motor*Math.cos(angle)*(1-.24*loss)-gravity('earth',s.h)-Math.sign(s.vy)*drag
+      s.tiltWaste+=dt*s.power*(flow-1)
+      s.fuel=Math.max(0,s.fuel-dt*s.power*flow)
       vertical(s,a,dt)
       if(!solo&&!s.separated&&s.h>=KARMAN){
         if(s.orbitalSpeed<900||Math.abs(s.pitch-55)>13){finish(s,'Missed orbit');break}
-        s.separated=true;s.releasePitch=s.pitch;s.releaseHeight=s.h;s.stagingFuel=s.fuel;change(s,'separation');break
+        // The track camera needs the start of the unpowered arc even
+        // after separation resets stageTime. Keep pad drift independent.
+        s.cutoffTime=s.time;s.cutoffHeight=s.h
+        s.stagingFuel=s.fuel;s.warp=1;change(s,'staging')
+        break
       }
       if(s.phase==='ascent'&&!s.fuel)change(s,'coast')
       if(s.phase==='ascent'&&s.vy<=0&&!s.power){finish(s,'Missed separation');break}
@@ -401,7 +466,7 @@ const Flight = (()=>{
     }
   }
   function step(s,thrust,steer,buffered=false){
-    if(s.phase==='done')return
+    if(s.phase==='done'||s.phase==='rescue')return
     s.rcs=0
     const tap=buffered||(thrust&&!s.wasDown)
     s.wasDown=!!thrust
@@ -413,7 +478,7 @@ const Flight = (()=>{
     s.time+=DT
     if(s.phase==='recovered'){if(tap)startCruise(s);return}
     if(s.phase==='handoff'){
-      if(s.stageTime>=2.8)change(s,'injection')
+      if(s.stageTime>=2.8)change(s,s.mission===5?'rescue':'injection')
       return
     }
     if(s.phase==='injection'){
@@ -425,6 +490,13 @@ const Flight = (()=>{
     if(s.phase==='approach'){
       if(s.body!=='iss')return descend(s,steer)
       if(s.stageTime>=entryDuration(s))change(s,'return')
+      return
+    }
+    if(s.phase==='staging'){
+      // Engine cutoff is automatic. Only a new press after cutoff fires the
+      // latch. A short tap can start and end between two simulation ticks.
+      vertical(s,-gravity('earth',s.h),DT)
+      if(tap||s.stageTime+1e-9>=splitWindow.end)separate(s,!tap)
       return
     }
     if(s.phase==='separation'){
@@ -443,6 +515,6 @@ const Flight = (()=>{
     if(s.phase==='return')returnStep(s,tap)
     else launch(s,thrust||tap)
   }
-  return {make,step,entryDuration,entryCorrection,altitudePlan,hudPlan,padCorrection,pitchTarget,routeInfo,VMAX,checkpoint,gravity,wind,zone,bottom,DT,LIMIT,SAFE_Y,SAFE_X,BURST_TICKS,planets,names,destinations,KARMAN,soloBrake}
+  return {make,step,splitWindow,entryDuration,entryCorrection,altitudePlan,hudPlan,padCorrection,climbTarget,pitchTarget,routeInfo,VMAX,checkpoint,gravity,wind,zone,bottom,DT,LIMIT,SAFE_Y,SAFE_X,BURST_TICKS,planets,names,destinations,KARMAN,soloBrake}
 })()
 if(typeof module!=='undefined')module.exports=Flight

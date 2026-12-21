@@ -6,6 +6,7 @@
     <button id="missions" title="Main menu (Esc)">Menu</button>
     <button id="explore" title="Explore Pine Ridge in 3D" aria-label="Explore Pine Ridge in 3D">Explore</button>
     <button id="dusk" title="Switch lighting (N)" aria-label="Night lighting" aria-pressed="false">&#9790;</button>
+    <button id="boothSettings" hidden title="Audio and flight settings" aria-label="Audio and flight settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></button>
     <button id="sound" title="Mute sound (M)" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="muted" d="m16 9 6 6m0-6-6 6"/></svg></button>
     <button id="pause" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="bars" stroke-width="4" d="M8 5v14m8-14v14"/><path id="play" d="M7 4v16l12-8z"/></svg></button>
     <button id="restart" title="Restart (R)" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
@@ -13,6 +14,11 @@
 </header>
 <main>
   <canvas id="world" aria-label="Rocket launch and landing over a mountain launchpad"></canvas>
+  <aside id="horizonRadio" hidden></aside>
+  <div id="rescueClock" hidden>
+    <span id="deadlineLabel"></span><b id="deadlineValue"></b>
+    <div><i></i></div>
+  </div>
   <div class="flight-status">
     <span id="stage"></span>
     <span id="camera" aria-hidden="true"></span>
@@ -61,10 +67,10 @@
           <span>Race ghost</span><b dir="auto"></b><small></small><i></i>
         </button>
         <div id="proTarget" hidden>Beat the Pro <b dir="auto"></b><strong></strong></div>
-        <div class="boothTarget" id="missionGoal" hidden>
+        <button class="boothTarget" id="missionGoal" title="View time trials" aria-haspopup="dialog" hidden>
           <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/><ellipse cx="16" cy="16" rx="16" ry="4" transform="rotate(-32 16 16)"/></svg>
-          <span>Separation</span><strong>100 km</strong>
-        </div>
+          <span id="timeLabel">Fastest today</span><strong id="timeTarget">Set a time</strong>
+        </button>
         <div id="pilotFields">
           <label class="pilotEntry" for="callsign"><span class="fieldLabel">Callsign</span><span class="pilotField">
             <input id="callsign" type="text" maxlength="12" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="characters" enterkeyhint="done" dir="auto">
@@ -81,6 +87,7 @@
       <div class="notice" role="status">
         <div id="flightVerdict" hidden></div>
         <h2 id="headline"></h2>
+        <div id="splitMeter" hidden aria-hidden="true"><i></i></div>
         <p id="hint"></p>
         <div class="descent" aria-hidden="true">
           <span id="rate"></span>
@@ -253,7 +260,7 @@
     <h2>How to play</h2>
     <dl>
       <dt>01 &nbsp; Altitude Run</dt><dd>Hold Space through the three-second countdown and keep holding to climb. The gauge predicts your peak if you release now. Spend amber fuel to climb and keep cyan for landing. Only safe returns score.</dd>
-      <dt>02 &nbsp; Reach space</dt><dd>On delivery flights, hold thrust. Use A and D or the arrows to keep the tilt indicator in the moving cyan band. At 100 km the payload separates.</dd>
+      <dt>02 &nbsp; Reach space</dt><dd>Hold thrust and steer with A and D or the arrows to match the tilt target. At 100 km, let go. Tap Space or Separate when the marker enters the cyan band.</dd>
       <dt>03 &nbsp; Land</dt><dd>Steer over the pad. At the cyan band, tap Space about twice a second. Each press fires once. Release between taps. Countersteer to stop drift.</dd>
       <dt>04 &nbsp; Fly the payload</dt><dd>Hold to build speed. Steer through each ring. Release after the last gate, then hold the brake until you reach capture speed. Land at the base or dock at ≤ 0.55 m/s.</dd>
     </dl>
@@ -267,12 +274,20 @@
   </div>
   <div id="settingsPage" hidden>
     <h2>Settings</h2>
-    <div class="pref">Flight audio <button id="audioPref" aria-label="Flight audio"></button></div>
+    <div class="pref">Master audio <button id="audioPref" aria-label="Master audio"></button></div>
+    <label class="pref volume" for="musicVolume">Music
+      <input id="musicVolume" type="range" min="0" max="100" step="1">
+      <output id="musicValue" for="musicVolume"></output>
+    </label>
+    <label class="pref volume" for="effectsVolume">Sound effects
+      <input id="effectsVolume" type="range" min="0" max="100" step="1">
+      <output id="effectsValue" for="effectsVolume"></output>
+    </label>
     <div class="pref">Mission Control <button id="radioPref" aria-label="Mission Control voice and applause"></button></div>
     <div class="pref">Rollout &amp; flight cameras <button id="camPref"></button></div>
     <div class="pref">Launch site lighting <button id="lightingPref"></button></div>
     <div class="pref">Fullscreen <button id="screenPref"></button></div>
-    <p id="preferencesNote">Flight audio mutes all sound. Turn off Mission Control to keep just the flight effects.</p>
+    <p id="preferencesNote">Music softens when Mission Control speaks. Effects include engines, flight cues and applause. Press M to mute all audio.</p>
   </div>
  </div>
 </div>
@@ -283,6 +298,6 @@
     <div class="flightdeck"><div class="eyebrow">Pine Ridge &nbsp; / &nbsp; Flight program</div>
     <h2>Choose your mission</h2></div>
     <div id="routes"></div>
-    <footer><span id="standing"></span><span>Choose a flight <b>1</b> <b>2</b> <b>3</b> <b>4</b></span></footer>
+    <footer><span id="standing"></span><span>Choose a flight <b>1</b> <b>2</b> <b>3</b> <b>4</b> <b id="fifthKey">5</b></span></footer>
   </div>
 </section>

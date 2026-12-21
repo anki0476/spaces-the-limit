@@ -1,4 +1,4 @@
-import {createStandings,boardKey} from 'standings'
+import {createStandings,keyFor,missionNames,clockTime} from 'standings'
 import {stars,altitude} from 'leaderboard'
 import {badge} from 'flag-picker'
 import {models,flagImage} from 'airframes'
@@ -15,7 +15,8 @@ sheet.textContent='.badgeFlag{background-image:url("'+window.flagBank.src+'")}'
 document.head.append(sheet)
 document.title="Live standings · Space’s the Limit"
 stars()
-const standings=createStandings({readOnly:true})
+let mission=1,standings=createStandings({readOnly:true})
+const metric=value=>mission===1?altitude(value):clockTime(value)
 const channel=window.BroadcastChannel?new BroadcastChannel(channelName):null
 const draw=podiumRenderer()
 const stage=$('lbStage'),list=$('ranking')
@@ -33,9 +34,13 @@ function standingsView(force=false){
   // Compare only what this screen shows, including a tie across rows 6 and 7.
   const rows=board.rows
   const visible=rows.slice(0,6).map(r=>[r.rank,r.name,r.model,r.country,r.score])
-  const key=JSON.stringify([board.day,board.temporary,rows.length,visible,rows[6]?.rank])
+  const key=JSON.stringify([mission,board.day,board.temporary,rows.length,visible,rows[6]?.rank])
   if(!force&&key===standingsKey)return
   standingsKey=key
+  const [first,second]=missionNames[mission].split(' ')
+  text('spectatorMission',first)
+  text('spectatorGoal',second)
+  text('spectatorRule',mission===1?'Only safe landings score':'Fastest finish wins')
   text('day',new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))
   text('total',rows.length+(rows.length===1?' pilot':' pilots'))
   text('source',board.temporary?'Memory only':'Pine Ridge  /  Pad 01')
@@ -56,9 +61,9 @@ function standingsView(force=false){
     const name=part(el,'span','lbPilot')
     if(row?.country)badge(part(name,'i',''),row.country)
     part(name,'b','',row?.name||'Open spot').dir='auto'
-    part(el,'span','lbScore',row?altitude(row.score):'—')
+    part(el,'span','lbScore',row?metric(row.score):'—')
   }
-  if(rows.length<=3)part(list,'div','invite',rows.length
+  if(rows.length<=3)part(list,'div','invite',mission>1?'Retries count. Equal times share a rank.':rows.length
     ?'Highest safe altitude wins. A closer landing breaks a tie.'
     :'Launch high. Save fuel. Land on the pad.')
   for(let i=0;i<3;i++)draw(stage.children[i].querySelector('canvas'),rows[i],i+1)
@@ -67,15 +72,15 @@ function display(){
   const pilot=frame?.pilot
   const status=frame?.stage
   const pro=!frame||status==='ready'||status==='countdown'?board.pro:frame.challenge
-  text('targetTitle',pro?'Beat the Pro · '+pro.name:'Altitude to beat')
-  text('target',pro?altitude(pro.score):board.target?altitude(board.target):'100 km')
+  text('targetTitle',pro?'Beat the Pro · '+pro.name:mission===1?'Altitude to beat':'Time to beat')
+  text('target',pro?metric(pro.score):board.target?metric(board.target):mission===1?'100 km':'Set a time')
   $('leaderboard').dataset.state=!frame?'idle':status==='done'?(frame.success?'won':'lost'):'live'
   text('signal',frame?'Booth live':'Standby')
   text('phase',phaseLabel(frame))
   text('pilotName',pilot?.name??'Next pilot')
   text('model',pilot?models.find(m=>m.id===pilot.model)?.name+'   /   MOD-'+pilot.model:'Altitude Run')
-  text('peakLabel',status==='done'?'Final peak':'Live peak')
-  text('peak',frame?altitude(frame.peak):'—')
+  text('peakLabel',(status==='done'?'Final ':'Live ')+(mission===1?'peak':'time'))
+  text('peak',frame?metric(mission===1?frame.peak:frame.time):'—')
   const limit=frame?.cutoff
   $('cutoffKey').hidden=!limit
   if(limit)text('cutoffKey','Min '+limit.toFixed(2)+'%')
@@ -96,10 +101,15 @@ function display(){
   draw($('vehicle'),pilot,0)
 }
 function refresh(){
+  const current=frame?.mission??1
+  if(current!==mission&&Number.isInteger(current)&&missionNames[current]){
+    mission=current
+    standings=createStandings({mission,readOnly:true})
+  }
   const saved=standings.read()
   // Either screen can lose storage independently. Shared storage stays
   // authoritative when healthy, even if a stale heartbeat arrives late.
-  const useLive=liveBoard?.day===saved.day&&(liveBoard.temporary||saved.temporary)
+  const useLive=(liveBoard?.mission??1)===mission&&liveBoard?.day===saved.day&&(liveBoard.temporary||saved.temporary)
   const next=useLive?liveBoard:saved
   if(next!==board){board=next;standingsView()}
   display()
@@ -124,7 +134,7 @@ if(channel){
   }
   channel.postMessage('watch')
 }
-window.addEventListener('storage',e=>{if(e.key===boardKey||e.key===null)refresh()})
+window.addEventListener('storage',e=>{if(e.key===keyFor(mission)||e.key===null)refresh()})
 window.addEventListener('resize',repaint)
 flagImage.addEventListener('load',repaint,{once:true})
 setInterval(()=>{

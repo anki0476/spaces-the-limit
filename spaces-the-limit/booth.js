@@ -1,6 +1,6 @@
 import {countries,models,flagImage} from 'airframes'
 import {badge,flagPicker} from 'flag-picker'
-import {callsign as clean,createStandings} from 'standings'
+import {callsign as clean,createStandings,clockTime,percent,missionNames} from 'standings'
 import {broadcast} from 'broadcast'
 import {gapToNext,sessionTimer} from 'handoff'
 import {altitude as format,createLeaderboard} from 'leaderboard'
@@ -21,12 +21,16 @@ function freshPilot(previous){
 export function createBooth(ship,renderer){
   const app=$('app'),input=$('callsign'),flag=$('pilotCountry'),dialog=$('flagDialog')
   let pilot,model,mission,flightId,improved=false,checkAt=0,view,inspectUntil=0
-  const scores=createStandings()
-  const attract=attractMode(ship,renderer,scores,format,badge)
-  const board=createLeaderboard(scores,()=>pilot.id)
+  const boards=new Map()
+  function scores(n=1){
+    if(!boards.has(n))boards.set(n,createStandings({mission:n}))
+    return boards.get(n)
+  }
+  const attract=attractMode(ship,renderer,scores(),format,badge)
+  const board=createLeaderboard(scores,()=>pilot.id,()=>mission||1)
   let challenge=null
-  const report=broadcast(()=>({...pilot,model:(model??models[0]).id}),scores.read,()=>challenge)
-  for(const id of ['openBoard','dailyRecord','rankLink'])$(id).onclick=board.open
+  const report=broadcast(()=>({...pilot,model:(model??models[0]).id}),n=>scores(n).read(),()=>challenge)
+  for(const id of ['openBoard','dailyRecord','missionGoal','rankLink'])$(id).onclick=()=>board.open()
   app.classList.add('booth')
   $('exitRoutes').textContent='←  Booth'
   $('explore').hidden=true
@@ -37,41 +41,49 @@ export function createBooth(ship,renderer){
 
   let resultText=''
   function loadTarget(){
-    const {target,rows,temporary,pro}=scores.read()
+    const {target,rows,temporary,pro}=scores(mission).read()
+    const timed=mission>1,display=timed?clockTime:format
     const label=$('proTarget')
-    label.hidden=!pro||mission!==1
+    label.hidden=!pro
     if(!label.hidden){
       label.querySelector('b').textContent=pro.name
-      label.querySelector('strong').textContent=format(pro.score)
+      label.querySelector('strong').textContent=display(pro.score)
     }
-    $('targetLabel').textContent=target?'Today’s best':'Today’s target'
-    $('boothTarget').textContent=target?format(target):'100 km'
+    if(timed){
+      $('timeLabel').textContent=target?'Fastest today':'Daily leaderboard'
+      $('timeTarget').textContent=target?clockTime(target):'Set a time'
+    }else{
+      $('targetLabel').textContent=target?'Today’s best':'Today’s target'
+      $('boothTarget').textContent=target?format(target):'100 km'
+    }
     const best=rows.find(r=>r.pilotId===pilot.id)
-    const leading=best?.rank===1&&best.score>=target
+    const leading=best?.rank===1&&(timed||best.score>=target)
     const achievement=leading?(rows[1]?.rank===1?'Joint leader':'New daily best'):'Personal best'
-    resultText=improved&&best?'Safe touchdown  ·  '+achievement:'Safe touchdown'
-    const rank=best?'Rank #'+best.rank+'  ·  Best '+format(best.score):'View leaderboard'
+    const verdict=timed?missionNames[mission]:'Safe touchdown'
+    resultText=improved&&best?verdict+'  ·  '+achievement:verdict
+    const rank=best?'Rank #'+best.rank+'  ·  Best '+display(best.score):'View leaderboard'
     $('rankInfo').textContent=rank+(temporary?'  ·  Memory only':'')
-    const gap=mission===1&&view==='result'?gapToNext(rows,best):''
+    const gap=view==='result'?gapToNext(rows,best):''
     $('rankGap').textContent=gap
     $('rankGap').hidden=!gap
     checkAt=Date.now()+1000
   }
-  function begin(){
+  function begin(n){
     flightId=newId()
-    const pro=scores.read().pro
+    const pro=scores(n).read().pro
     challenge=pro?{name:pro.name,score:pro.score}:null
     improved=false
   }
   function finish(s){
-    if(s.mission!==1||!flightId)return
+    if(!flightId||s.mission!==mission)return
+    const standings=scores(mission)
     // Ranking mutates the stored rows. Snapshot the pilot's place before saving.
-    const prior=scores.read().rows.find(r=>r.pilotId===pilot.id)
-    const previous=prior&&{rank:prior.rank,score:prior.score}
-    improved=scores.finish(s,pilot,model.id,flightId)
+    const prior=standings.read().rows.find(r=>r.pilotId===pilot.id)
+    const previous=prior&&{rank:prior.rank,score:prior.score,time:prior.time}
+    improved=standings.finish(s,pilot,model.id,flightId)
     flightId=null
     loadTarget()
-    const rank=scores.read().rows.find(r=>r.pilotId===pilot.id)?.rank
+    const rank=standings.read().rows.find(r=>r.pilotId===pilot.id)?.rank
     return {rank,challenge,previous,improved}
   }
   function paint(){
@@ -148,25 +160,29 @@ export function createBooth(ship,renderer){
     const [first,last]=Flight.names[n].split(' ')
     document.title=first+' '+last[0].toUpperCase()+last.slice(1)+" · Space's the Limit"
     $('boothPad').dataset.program=n
-    $('boothLabel').textContent=n===1?'Daily challenge':'Mission 0'+n
+    $('boothLabel').textContent=n===1?'Daily challenge':'Time trial  /  Mission 0'+n
     $('boothTitle').firstElementChild.textContent=first
     $('boothTitle').lastElementChild.textContent=last
     $('boothBrief').textContent=[
       '', 'Climb as high as you can. Land safely to score.',
-      'Recover the booster. Land the rover on Mars.',
-      'Recover the booster. Dock the crew with the ISS.',
-      'Recover the booster. Touch down on the Moon.'
+      'Recover the booster and land on Mars. Fastest time wins.',
+      'Recover the booster and dock at the ISS. Fastest time wins.',
+      'Recover the booster and land on the Moon. Fastest time wins.',
+      'Rescue Mira on Nix and escape Vesper. Fastest rescue wins.'
     ][n]
     $('dailyRecord').hidden=n!==1
     $('missionGoal').hidden=n===1
+    $('openBoard').title=missionNames[n]+' leaderboard'
+    loadTarget()
   }
   function update(s,paused,count,plan,ghost){
-    if(s.phase==='ready'||s.mission!==1)challenge=null
+    if(s.phase==='ready')challenge=null
     report(s,paused,count,ghost,plan)
     const proFlight=$('proFlight')
     proFlight.hidden=!challenge||s.phase==='done'||paused||!!plan?.cutoffLost
     if(!proFlight.hidden){
-      const text=Math.floor(s.peak*10)/10>challenge.score?'Land to beat the pro':'Pro target · '+format(challenge.score)
+      const text=s.mission>1?'Pro time · '+clockTime(challenge.score):
+        Math.floor(s.peak*10)/10>challenge.score?'Land to beat the pro':'Pro target · '+format(challenge.score)
       if(proFlight.textContent!==text)proFlight.textContent=text
     }
     const ready=s.phase==='ready'&&!paused,done=s.phase==='done'&&!paused
@@ -181,13 +197,16 @@ export function createBooth(ship,renderer){
       $('flightPilot').hidden=ready
       $('nextPilot').hidden=!done
       $('openBoard').hidden=!ready
-      $('rankLink').hidden=!done||s.mission!==1
+      $('boothSettings').hidden=!ready
+      $('rankLink').hidden=!done
+      if(done&&s.success&&s.mission>1&&!s.horizon)$('flightVerdict').textContent=summary(s)
       $('proResult').hidden=!done||!challenge
       if(done&&challenge){
-        const delta=s.score-challenge.score
-        $('proResult').textContent=!s.success?'Pro challenge · Safe landing required':
-          delta>0?'Pro beaten by '+format(delta):delta===0?'Pro matched · Fly higher to win':
-          format(-delta)+' below the pro'
+        const timed=s.mission>1,delta=timed?challenge.score-Math.round(s.time*100)/100:s.score-challenge.score
+        const gap=timed?Math.abs(delta).toFixed(2)+' s':format(Math.abs(delta))
+        $('proResult').textContent=!s.success?'Pro challenge · Safe finish required':
+          delta>0?'Pro beaten by '+gap:delta===0?(timed?'Pro time matched':'Pro matched · Fly higher to win'):
+          gap+(timed?' behind the pro':' below the pro')
       }
       $('missions').hidden=!ready&&!paused&&!done
       $('missions').textContent=done?'Back to booth':'New pilot'
@@ -203,12 +222,17 @@ export function createBooth(ship,renderer){
       if(count)inspectUntil=0
       if($('pilotFields').inert!==(count>0)){
         $('pilotFields').inert=count>0
-        $('missions').disabled=$('otherMissions').disabled=$('openBoard').disabled=$('dailyRecord').disabled=count>0
+        $('missions').disabled=$('otherMissions').disabled=$('openBoard').disabled=$('dailyRecord').disabled=$('missionGoal').disabled=count>0
       }
       $('burn').style.setProperty('--count',count)
     }
   }
-  return {update,begin,finish,newPilot,equip,inspecting,board,attract,sessionTimer,result:()=>resultText,format,guide,get pilot(){return pilot},get chosen(){return !!model}}
+  function summary(s){
+    const tilt='Tilt '+percent(s.tiltMatch)
+    const gates=s.gates.length?'  ·  Rings '+percent(s.gates.reduce((a,b)=>a+b,0)/s.gates.length):''
+    return tilt+gates+'  ·  '+s.retries+(s.retries===1?' retry':' retries')
+  }
+  return {update,begin,finish,newPilot,equip,inspecting,board,attract,sessionTimer,result:()=>resultText,summary,clockTime,format,guide,get pilot(){return pilot},get chosen(){return !!model}}
 }
 
 // Only one instruction takes priority at a time. The flight model owns both
@@ -219,7 +243,8 @@ function guide(s,plan,tell){
     if(plan.cue==='risk')return tell(stage,'Release now','You’re burning the landing reserve.','Release','#ff9779')
     if(plan.cue==='release')return tell(stage,'Release now','Coast to your peak. Keep the cyan fuel.','Release',amber)
     const left=(Math.ceil((plan.burnLeft-.5)*10)/10).toFixed(1)
-    return tell(stage,'Hold to climb','Release in '+left+' s  ·  Cyan fuel is for landing.','Hold thrust')
+    const action=s.time<2.5?'Match tilt with A / D':plan.tiltDir?(plan.tiltDir>0?'Tilt right':'Tilt left'):'Keep the marker in cyan'
+    return tell(stage,action,'Release in '+left+' s  ·  Cyan fuel is for landing.','Hold thrust',plan.tiltDir?amber:cyan)
   }
   if(!s.fuel)return tell(stage,'Out of fuel','Release earlier on your next flight.','Empty',amber)
   const dir=Flight.padCorrection(s),landing=s.phase==='return'

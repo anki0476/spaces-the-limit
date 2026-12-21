@@ -15,7 +15,8 @@ export function demonstration(sim){
     const brake=s.phase==='return'&&i-lastBrake>=fps/2&&s.h<=sim.zone(s)&&s.vy< -3.8
     if(brake)lastBrake=i
     for(let j=0;j<steps&&!s.recovered;j++){
-      sim.step(s,climbing||brake,steer)
+      const detach=s.phase==='staging'&&s.stageTime+sim.DT>=sim.splitWindow.center
+      sim.step(s,climbing||detach||brake,steer)
       if(j%2===1||s.recovered)frames.push({...s})
     }
   }

@@ -1,6 +1,7 @@
 import {flag,flagImage,models} from 'airframes'
 import {podiumRenderer} from 'podium'
 import {altitude} from 'leaderboard'
+import {clockTime} from 'standings'
 
 const ice='#8df6e7',gold='#ffb560',paper='#fff7e9',muted='#c3d7ec'
 const mono='Consolas,"Courier New",monospace',sans='"Segoe UI",system-ui,sans-serif'
@@ -43,7 +44,8 @@ export function drawCard(canvas,r,{world,logo,rocket},selfie){
     ['Fuel left',r.fuel.toFixed(1)+'%'],
     r.rank?['Pilot rank at finish','#'+r.rank]:['Flight time',r.time.toFixed(1)+' s']
   ]
-  canvas.setAttribute('aria-label',[title,status,name,r.country,vehicle.name,altitude(r.peak)+' peak',...values.flat(),r.date,r.number].join(' · '))
+  const timed=r.mission>1&&r.rank,score=timed?clockTime(r.time):altitude(r.peak)
+  canvas.setAttribute('aria-label',[title,status,name,r.country,vehicle.name,score+(timed?' mission time':' peak'),...values.flat(),r.date,r.number].join(' · '))
   function write(text,x,y,font,ink=paper,width=950,align='left',spacing=0){
     c.fillStyle=ink
     c.font=font
@@ -109,8 +111,8 @@ export function drawCard(canvas,r,{world,logo,rocket},selfie){
   const x=r.country?165:63
   write(name,x,604,'italic 950 81px '+sans,paper,628-x)
   write(vehicle.name.toUpperCase()+'   /   MOD–'+r.model,67,655,'bold 29px '+mono,muted,550,'left',2)
-  label('Maximum altitude',68,775)
-  write(altitude(r.peak),60,864,'800 86px '+sans,paper,557)
+  label(timed?'Mission time':'Maximum altitude',68,775)
+  write(score,60,864,'800 86px '+sans,paper,557)
   rule(64,942,952)
   for(const [i,[key,val]] of values.entries()){
     const x=66+i%2*490,y=i<2?1001:1136

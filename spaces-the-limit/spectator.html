@@ -3,7 +3,7 @@
   <div class="studio">
     <header>
       <div id="brand"></div>
-      <h1>Altitude <em>Run</em></h1>
+      <h1><span id="spectatorMission">Altitude</span> <em id="spectatorGoal">Run</em></h1>
       <span id="signal">Standby</span>
     </header>
     <main>
@@ -23,12 +23,12 @@
         <canvas id="vehicle" role="img"></canvas>
         <div class="message" role="status" id="callout"></div>
       </section>
-      <section class="leaders" aria-label="Daily Altitude Run standings">
+      <section class="leaders" aria-label="Daily mission standings">
         <div class="line"><h2>Today’s <em>best</em></h2><span id="total"></span></div>
         <div id="lbStage"></div>
         <div id="ranking"></div>
       </section>
     </main>
-    <footer><span id="source">Pine Ridge &nbsp; / &nbsp; Pad 01</span><strong>Only safe landings score</strong><time id="day"></time></footer>
+    <footer><span id="source">Pine Ridge &nbsp; / &nbsp; Pad 01</span><strong id="spectatorRule">Only safe landings score</strong><time id="day"></time></footer>
   </div>
 </div>

@@ -39,7 +39,7 @@ test('spectator messages drop provisional leads on a crash, pause or mission swi
   assert.equal(commentary(run,board),'Land to take the lead')
   assert.equal(commentary({...run,stage:'paused'},board),'Flight paused')
   assert.equal(commentary({...run,stage:'done',success:false,result:'Off target'},board),'No score · Off target')
-  assert.equal(commentary({...run,mission:4},board),'Moon landing')
+  assert.equal(commentary({...run,mission:4},board),'Coasting')
 })
 test('a spectator reads yesterday’s data as empty without editing any saved results',()=>{
   const store={getItem:()=>JSON.stringify({day:'yesterday',rows:[]}),removeItem:assert.fail,setItem:assert.fail}

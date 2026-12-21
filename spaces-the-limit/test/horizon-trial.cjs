@@ -1,0 +1,36 @@
+const {withPair}=require('./booth-pair.cjs')
+const assert=require('node:assert/strict')
+const {horizonPilot}=require('./horizon.test.js')
+withPair(async({player,screen,equip,wait,advance,shot})=>{
+  await player.evaluate(()=>{
+    document.getElementById('otherMissions').click()
+    frameStep()
+    document.querySelector('[data-mission="5"] .pick').click()
+    frameStep()
+  })
+  await equip('RELAY','IN','04')
+  await wait('spectatorMission','Event')
+  await player.addScriptTag({content:'window.deepPilot='+horizonPilot.toString()})
+  await player.evaluate(()=>{
+    const original=window.fly
+    window.fly=(s,...args)=>s.horizon?deepPilot(s.horizon):original(s,...args)
+  })
+  const win=await advance(5000)
+  assert.ok(win.success,JSON.stringify(win))
+  const time=await player.textContent('#headline')
+  await wait('target',time)
+  await wait('callout','Rank #1')
+  assert.equal(await screen.textContent('#phase'),'Escaped')
+  await player.evaluate(()=>{
+    for(let i=0;i<120;i++)frameStep()
+    window.paint=true;frameStep();window.paint=false
+  })
+  assert.ok(await player.isVisible('#rankLink'))
+  await shot(player,'rescue-result')
+  await player.evaluate(()=>document.getElementById('rankLink').click())
+  assert.equal(await player.textContent('#lbMission'),'Event Horizon')
+  assert.equal(await player.textContent('.lbPod[data-slot="1"] b'),'RELAY')
+  assert.equal(await player.textContent('.lbPod[data-slot="1"] .lbScore'),time)
+  await shot(player,'rescue-board')
+  console.log('Event Horizon booth score, spectator and podium passed',time)
+}).catch(e=>{console.error(e);process.exitCode=1})

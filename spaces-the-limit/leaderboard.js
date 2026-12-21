@@ -1,7 +1,7 @@
 import {countries,flagImage,models} from 'airframes'
 import {badge} from 'flag-picker'
 import {podiumRenderer} from 'podium'
-import {boardKey} from 'standings'
+import {keyFor,missionNames,clockTime,percent} from 'standings'
 
 const $=id=>document.getElementById(id)
 const modelName=row=>models.find(m=>m.id===row.model).name
@@ -28,9 +28,42 @@ export function stars(){
   }
 }
 
-export function createLeaderboard(scores,currentId){
+export function createLeaderboard(getScores,currentId,activeMission){
   const dialog=$('leaderboard'),stage=$('lbStage'),list=$('lbRows'),scroll=$('lbScroll')
   let board,draw,selected,zoom=false,watch,returnFocus,returnScroll
+  let mission,scores,timed
+  const display=score=>timed?clockTime(score):altitude(score)
+  const quality=row=>mission===5?row.fuel.toFixed(1)+'%':percent(row.center)
+  const modes=$('lbModes')
+  function switchBoard(n){
+    mission=n
+    scores=getScores(n)
+    timed=n>1
+    board=returnFocus=null
+    returnScroll=0
+    dialog.setAttribute('aria-label',missionNames[n]+' leaderboard')
+    $('lbMission').textContent=missionNames[n]
+    $('lbMetricLabel').textContent=timed?'Fastest mission':'Best safe altitude'
+    $('lbColA').textContent=timed?'Tilt match':'Pad error'
+    $('lbColB').textContent=timed?(n===5?'Fuel left':'Ring accuracy'):'Touchdown'
+    $('lbColScore').textContent=timed?'Time':'Altitude'
+    $('lbRulesText').textContent=timed?'Fastest safe finish wins. Retries count. Equal times share a rank.':
+      'Highest safe altitude wins. Ties favor lower pad error, then slower touchdown.'
+    for(const b of modes.children)b.setAttribute('aria-pressed',Number(b.dataset.board)===n)
+    overview()
+    refresh()
+  }
+  function buildModes(){
+    if(modes.children.length)return
+    for(let n=1;n<Flight.names.length;n++){
+      const button=make('button','',['','Altitude','Mars','ISS','Moon','Horizon'][n])
+      button.type='button'
+      button.dataset.board=n
+      button.setAttribute('aria-label',missionNames[n])
+      button.onclick=()=>switchBoard(n)
+      modes.append(button)
+    }
+  }
   const host=new URLSearchParams(location.search).has('host')
   const verified=$('proVerified')
   verified.onchange=()=>$('pinPro').disabled=!verified.checked
@@ -62,7 +95,7 @@ export function createLeaderboard(scores,currentId){
       b.dataset.pilot=row.pilotId
       b.dataset.rank=row.rank
       b.classList.toggle('mine',row.pilotId===currentId())
-      b.setAttribute('aria-label',rank(row)+' '+row.name+' · '+altitude(row.score)+' · View '+modelName(row))
+      b.setAttribute('aria-label',rank(row)+' '+row.name+' · '+display(row.score)+' · View '+modelName(row))
       b.onclick=()=>{returnFocus=b;detail(row)}
     }else b.disabled=true
     if(place){
@@ -72,10 +105,10 @@ export function createLeaderboard(scores,currentId){
       const medal=make('span','lbMedal',row?.shared?'T'+row.rank:row?.rank??place)
       platform.append(surface,medal)
       b.append(platform,row?pilotName(row):make('span','lbPilot','Open spot'),
-        make('span','lbScore',row?altitude(row.score):'—'))
+        make('span','lbScore',row?display(row.score):'—'))
     }else{
       b.append(make('span','lbRank',rank(row)),pilotName(row),make('span','',modelName(row)),
-        make('span','',error(row)),make('span','',speed(row)),make('span','lbScore',altitude(row.score)),
+        make('span','',timed?percent(row.tilt):error(row)),make('span','',timed?quality(row):speed(row)),make('span','lbScore',display(row.score)),
         make('span','lbArrow','›'))
     }
     return b
@@ -98,13 +131,13 @@ export function createLeaderboard(scores,currentId){
     $('lbLocal').textContent=board.temporary?'Memory only · Scores clear on reload':'Local standings · Reset at midnight'
     $('lbMine').hidden=!mine
     if(mine){
-      $('lbMine').textContent='You  '+rank(mine)+'  ·  '+altitude(mine.score)
+      $('lbMine').textContent='You  '+rank(mine)+'  ·  '+display(mine.score)
       $('lbMine').onclick=()=>{returnFocus=$('lbMine');detail(mine)}
     }
-    const earlier=board.target>(rows[0]?.score??0)
-    $('lbInvite').textContent=board.pro?'Beat the Pro  ·  '+board.pro.name+'  /  '+altitude(board.pro.score)+'  ·  Land safely above this mark':
+    const earlier=!timed&&board.target>(rows[0]?.score??0)
+    $('lbInvite').textContent=board.pro?'Beat the Pro  ·  '+board.pro.name+'  /  '+display(board.pro.score)+(timed?'  ·  Finish faster':'  ·  Land safely above this mark'):
       earlier?'Earlier target  ·  '+altitude(board.target)+'  ·  No pilot recorded':
-      rows.length?'Select a pilot to inspect their rocket.':'Land safely to claim the first spot on today’s podium.'
+      rows.length?'Select a pilot to inspect their rocket.':timed?'Complete '+missionNames[mission]+' to set today’s first time.':'Land safely to claim the first spot on today’s podium.'
     const pos=scroll.scrollTop
     const ref=selected?returnFocus:document.activeElement
     const focused=rows.findIndex(row=>row.pilotId===ref?.dataset.pilot)
@@ -140,18 +173,22 @@ export function createLeaderboard(scores,currentId){
     const country=countries.find(c=>c.code===row.country)
     $('lbModel').textContent=modelName(row)+'  /  MOD-'+row.model+(country?'  ·  '+country.name:'')
     $('lbShip').setAttribute('aria-label',modelName(row)+' rocket · '+row.name+(country?' · '+country.name:''))
-    $('lbAltitude').textContent=altitude(row.score)
+    $('lbAltitude').textContent=display(row.score)
     if(host){
       $('proDesk').hidden=false
-      $('proNow').textContent=board.pro?'Beat the Pro · '+board.pro.name+' / '+altitude(board.pro.score):'Beat the Pro · Off'
+      $('proNow').textContent=board.pro?'Beat the Pro · '+board.pro.name+' / '+display(board.pro.score):'Beat the Pro · Off'
       $('clearPro').hidden=!board.pro
       verified.checked=false
       $('pinPro').disabled=true
     }
-    $('lbStats').replaceChildren(...[
+    const stats=timed?[
+      mission===5?['Touchdown',speed(row)]:['Tilt match',percent(row.tilt)],[mission===5?'Fuel left':'Ring accuracy',quality(row)],
+      ['Separation',row.release],['Retries',row.retries]
+    ]:[
       ['Pad error',error(row)],['Touchdown speed',speed(row)],
       ['Fuel left',row.fuel.toFixed(1)+'%'],['Flight time',row.time.toFixed(1)+' s']
-    ].map(([key,value])=>{
+    ]
+    $('lbStats').replaceChildren(...stats.map(([key,value])=>{
       const group=make('div')
       group.append(make('dt','',key),make('dd','',value))
       return group
@@ -194,19 +231,25 @@ export function createLeaderboard(scores,currentId){
   dialog.addEventListener('keydown',e=>{
     e.stopPropagation()
     if(e.key==='Escape'){e.preventDefault();back()}
-    if(selected&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    if(['ArrowLeft','ArrowRight'].includes(e.key)){
       e.preventDefault()
-      browse(e.key==='ArrowLeft'?-1:1)
+      const by=e.key==='ArrowLeft'?-1:1
+      if(selected)browse(by)
+      else{
+        const button=modes.children[(mission-1+by+modes.children.length)%modes.children.length]
+        button.focus()
+        button.click()
+      }
     }
   })
   dialog.oncancel=e=>{e.preventDefault();back()}
   dialog.onclose=()=>{
     if(dialog.open)return
     clearInterval(watch)
-    if(['openBoard','dailyRecord','rankLink'].includes(document.activeElement?.id))document.activeElement.blur()
+    if(['openBoard','dailyRecord','missionGoal','rankLink'].includes(document.activeElement?.id))document.activeElement.blur()
   }
   window.addEventListener('storage',e=>{
-    if(dialog.open&&e.key===boardKey)refresh()
+    if(dialog.open&&(e.key===keyFor(mission)||e.key===null))refresh()
   })
   window.addEventListener('resize',render)
   flagImage.addEventListener('load',render,{once:true})
@@ -217,11 +260,9 @@ export function createLeaderboard(scores,currentId){
     if(document.activeElement?.id==='rankLink')document.activeElement.blur()
     if(!draw)stars()
     clearInterval(watch)
-    board=returnFocus=null
-    returnScroll=0
+    buildModes()
     dialog.showModal()
-    overview()
-    refresh()
+    switchBoard(activeMission())
     watch=setInterval(refresh,1000)
   }
   return {open,get visible(){return dialog.open}}
