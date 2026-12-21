@@ -67,7 +67,6 @@ function createDirector(F, transmit){
         if(plan.cue==='risk'&&t-(last.cut??0)>1)once('reserve',2)
         else if(plan.burnLeft<=.56)once('cut',3)
         else if(plan.burnLeft<2.48&&plan.burnLeft>1.94)once('cutSoon',1)
-        else if(plan.burnLeft>2.5&&plan.tiltDir&&plan.tiltDir!==steer)correction=plan.tiltDir>0?'pitchRight':'pitchLeft'
       }else{
         const err=F.pitchTarget(s.h)-s.pitch
         if(!s.power&&s.h>20)say('thrust',2,3)

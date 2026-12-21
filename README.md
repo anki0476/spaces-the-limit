@@ -30,7 +30,7 @@ node serve.mjs
 ```
 
 1. Open [Booth](http://127.0.0.1:8176/?booth). Choose a callsign and rocket, then skip the truck ride or watch the rollout.
-2. Hold **Space** to launch. Match the cyan tilt target with **A/D** or **←/→**. Release at the amber cue to save fuel, then steer back over the pad. Tap and release **Space** at each brake prompt. Touch controls work too.
+2. Hold **Space** to launch. Release at the amber cue to save fuel. Steer back over the pad with **A/D** or **←/→**. Tap and release **Space** at each brake prompt. Touch controls work too.
 3. Open **Pilot skill report** to review your flight or download a certificate after landing safely. Choose **Next pilot** to race the previous rocket’s blueprint ghost. Switch **Race ghost** off at the pad for a solo flight.
 4. For an audience, open [Spectator](http://127.0.0.1:8176/?spectator) in a second window on the same computer, browser profile, host and port. Keep the booth focused. Standings are local to that browser. The optional selfie feature needs localhost or HTTPS and camera permission.
 

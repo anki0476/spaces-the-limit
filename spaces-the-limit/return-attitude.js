@@ -47,7 +47,7 @@ export function steeringPulse(){
     if(active&&s.rcs){last=s.time;command=s.rcs}
     const amount=1-ramp(s.time-last,.055,.195)
     const direction=amount>.01?command:0
-    const turning=s.phase==='ascent'
+    const turning=s.mission!==1&&s.phase==='ascent'
     const manual=direction*amount
     const trim=attitude?.jet??0
     // Combine pilot and automatic commands at each collar. A pair of

@@ -770,9 +770,7 @@ function guidance(s,plan){
     }
     if(plan.cue==='risk')return tell('Landing at risk','Release now','You’re burning the landing reserve.','Release','#ff866a')
     if(plan.cue==='release')return tell('Save landing fuel','Release now','Coast to the predicted peak.','Release',amber)
-    const tilt=plan.tiltDir?'Tilt '+(plan.tiltDir>0?'right':'left')+' · Losing efficiency':'Keep the marker in cyan'
-    return tell('Altitude run  /  '+layer,'Release in '+(Math.ceil((plan.burnLeft-.5)*10)/10).toFixed(1)+' s',
-      s.time<2.5?'Use A / D to match the tilt target.':tilt,'Hold thrust',plan.tiltDir?amber:cream)
+    return tell('Altitude run  /  '+layer,'Release in '+(Math.ceil((plan.burnLeft-.5)*10)/10).toFixed(1)+' s','Cyan fuel is for landing.','Hold thrust')
   }
   if(s.phase==='staging'){
     const {center,band}=Flight.splitWindow
@@ -858,7 +856,7 @@ function instruments(s,plan,pct){
       if($('reserveRisk').textContent!==warning)$('reserveRisk').textContent=warning
     }
     const down=s.phase==='return'
-    dir=s.phase==='ascent'?plan.tiltDir:Flight.padCorrection(s)
+    dir=booth&&s.phase==='ascent'?0:Flight.padCorrection(s)
     left=down?(plan.taps?plan.taps+' tap'+(plan.taps===1?'':'s')+' est.':plan.impact>5?'Too fast':'Coast to pad'):dist(plan.peak)
     const forecast=s.phase==='ascent'?'Peak if released':s.phase==='coast'?'Projected peak':down?'Braking':'Peak altitude'
     if($('forecastLabel').textContent!==forecast)$('forecastLabel').textContent=forecast
@@ -927,15 +925,8 @@ function hud(s){
   const pct=s.success?fuel.toFixed(1):Math.min(100,Math.ceil(fuel))
   const returning=s.phase==='return',active=!paused&&['return','ascent','entry','coast','staging','separation'].includes(s.phase)
   const meter=$('splitMeter')
-  const climbing=s.mission===1&&s.phase==='ascent'&&plan.cue==='climb'
-  meter.hidden=paused||!(climbing||s.phase==='staging')
-  if(climbing){
-    meter.style.setProperty('--target',(50+Flight.climbTarget(s.time)*2.4)+'%')
-    meter.style.setProperty('--zone','14.4%')
-    meter.style.setProperty('--cursor',(50+s.pitch*2.4)+'%')
-    meter.classList.toggle('aligned',!plan.tiltDir)
-  }else if(!meter.hidden){
-    meter.style.removeProperty('--target')
+  meter.hidden=paused||s.phase!=='staging'
+  if(!meter.hidden){
     const {center,band,end}=Flight.splitWindow
     meter.style.setProperty('--zone',200*band/end+'%')
     meter.style.setProperty('--cursor',100*s.stageTime/end+'%')

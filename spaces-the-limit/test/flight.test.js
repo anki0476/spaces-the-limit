@@ -84,20 +84,22 @@ test('the fuel guide predicts a coast and unbraked impact without changing the f
  assert.ok(Math.abs(plan.impact+s.vy)<.01)
  assert.equal(s.pulses,0);assert.equal(s.success,false)
 })
-test('tracking the moving tilt band gives more altitude for less fuel',()=>{
- const tracked=make(),straight=make()
- for(let i=0;i<9/DT;i++){
-  step(tracked,true,pilot(tracked,0,0,10).dir)
-  step(straight,true,0)
+test('Altitude Run side jets never affect climb height or fuel',()=>{
+ const straight=make(),steered=make()
+ for(let i=0;i<1451;i++){
+   step(straight,true,0)
+   step(steered,true,i%240<120?1:-1)
+   assert.equal(steered.fuel,straight.fuel)
+   assert.equal(steered.h,straight.h)
  }
- const good=altitudePlan(tracked),poor=altitudePlan(straight)
- assert.ok(tracked.fuel>straight.fuel&&tracked.h>straight.h&&good.peak>poor.peak)
- assert.ok(good.burnLeft>poor.burnLeft&&tracked.tiltWaste===0)
+ assert.notEqual(steered.x,straight.x)
+ assert.equal(steered.pitch,0)
+ assert.equal(altitudePlan(steered).peak,altitudePlan(straight).peak)
 })
 test('the release cue precedes the reserve boundary and does not stop the engine',()=>{
  const s=make(),{burnLeft,cutPeak}=altitudePlan(s)
  const cutTick=Math.round(burnLeft/DT)
- for(let i=0;i<cutTick;i++)step(s,true,pilot(s,i,0,12).dir)
+ for(let i=0;i<cutTick;i++)step(s,true,0)
  const cut=altitudePlan(s)
  assert.equal(cut.cue,'release');assert.ok(cut.margin>=0)
  assert.ok(Math.abs(cut.peak-cutPeak)<.01)
@@ -339,8 +341,8 @@ test('following the displayed cues with delayed inputs allows a soft landing',()
   const s=make(),controls=Array.from({length:lag},()=>[false,0])
   // Sample the display at 30 Hz, with a fixed delay for the pilot.
   for(let i=0;i<1200&&s.phase!=='done';i++){
-   const {cue,tiltDir}=altitudePlan(s)
-   controls.push([cue==='climb'||cue==='tap',s.phase==='ascent'?tiltDir:Flight.padCorrection(s)])
+   const {cue}=altitudePlan(s)
+   controls.push([cue==='climb'||cue==='tap',Flight.padCorrection(s)])
    const action=controls.shift()
    for(let j=0;j<4;j++)step(s,...action)
   }

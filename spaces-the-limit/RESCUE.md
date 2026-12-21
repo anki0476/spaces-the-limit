@@ -13,7 +13,7 @@ Open [the standalone game](index.html) in a WebGL 2 browser. For the local links
 
 ## Fly Altitude Run
 
-Hold Space to climb. Three seconds after liftoff the cyan tilt target moves. Use A/D, the arrow keys or the touch arrows to keep the marker within 3° of the target. Bigger misses reduce lift and burn extra fuel, so watch the updated release countdown. Once you release Space, steering switches back to lateral pad alignment. Tap Space to brake during final descent.
+Hold Space to climb, release to coast and tap to brake. A/D controls sideways drift without using landing fuel.
 
 ## Fly the rescue
 

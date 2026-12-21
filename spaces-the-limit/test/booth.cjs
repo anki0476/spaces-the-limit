@@ -132,7 +132,7 @@ async function run(browser){
   await fresh()
   await key.down('Space')
   await frames(118)
-  assert.equal(await page.textContent('#headline'),'Match tilt with A / D')
+  assert.equal(await page.textContent('#headline'),'Hold to climb')
   await key.press('m')
   assert(await page.isHidden('#expand'))
   await key.press('m')

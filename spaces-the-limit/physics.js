@@ -28,7 +28,7 @@ const Flight = (()=>{
     return {mission,body:'earth',phase:'ready',time:0,elapsed:0,x:0,h:0,vx:0,vy:0,peak:0,peakSpeed:0,
       fuel:cap,cap,power:0,rcs:0,tilt:0,score:0,result:'',wind:0,burst:0,pulses:0,wasDown:false,
       separated:false,recovered:false,success:false,firstBrake:null,warp:1,stageTime:0,pitch:0,orbitalSpeed:0,arrived:false,
-      tracked:0,tiltMatch:1,tiltWaste:0,gates:[],retries:0}
+      tracked:0,tiltMatch:1,gates:[],retries:0}
   }
   function change(s,phase){
     // The cutoff limit applies to fuel saved on ascent, never to fuel spent braking.
@@ -82,7 +82,7 @@ const Flight = (()=>{
   function burnTrial(ticks){
     const copy=make()
     copy.phase='ascent'
-    for(let i=0;i<ticks&&copy.phase==='ascent';i++){copy.time+=DT;copy.pitch=climbTarget(copy.time);launch(copy,true)}
+    for(let i=0;i<ticks&&copy.phase==='ascent';i++){copy.time+=DT;launch(copy,true)}
     return copy
   }
   let soloTarget
@@ -111,10 +111,7 @@ const Flight = (()=>{
     if(s.mission!==1)return null
     const target=releasePoint(),flying=s.phase==='ascent'||s.phase==='coast'
     const probe=flying?predictApex(s):{...s}
-    // Near cutoff the ascent clock runs at 16x. Subtract the extra
-    // propellant already spent correcting a poor climb from the countdown.
-    const peak=probe.peak,band=soloZone(peak),burnLeft=target.time-s.time-s.tiltWaste/16
-    const tiltError=climbTarget(s.time)-s.pitch
+    const peak=probe.peak,band=soloZone(peak),burnLeft=target.time-s.time
     let reserve=budget(peak),tapIn=Infinity,taps=0,impact=Math.abs(s.vy)
     const returning=s.phase==='return'
     if(includeLanding&&(flying||returning||s.phase==='entry')&&probe.h>0){
@@ -156,8 +153,7 @@ const Flight = (()=>{
     const cutoffLost=(s.cutoffFuel??s.fuel)<target.minFuel
     const limitPct=100*target.minFuel/s.cap
     const plan={peak,reserve,margin,burnLeft,cutFuel:target.fuel,cutPeak:target.peak,cue,zone:band,
-      limitPct,cutoffLost,showLimit:flying||s.phase==='entry'||(returning&&(!s.pulses||cutoffLost)),
-      tiltDir:Math.abs(tiltError)>3?Math.sign(tiltError):0}
+      limitPct,cutoffLost,showLimit:flying||s.phase==='entry'||(returning&&(!s.pulses||cutoffLost))}
     if(includeLanding){plan.taps=taps;plan.tapIn=tapIn;plan.impact=impact}
     return plan
   }
@@ -197,12 +193,6 @@ const Flight = (()=>{
   // The moving flight director represents the curved path used during ascent.
   // Steering controls the thrust vector. The vertical component drives the
   // altitude integrator and the tangential component gives the payload its lead.
-  // One repeatable wind corridor for every competitive flight. The
-  // moving target starts after tower clearance and swings both ways.
-  function climbTarget(time){
-    const t=Math.max(0,time-3)
-    return 13*Math.sin(1.14*t)*Math.min(1,t)
-  }
   function pitchTarget(h){
     return Math.min(55,Math.max(0,55*Math.log1p(Math.max(0,h-520)/3800)/Math.log(1+99480/3800)))
   }
@@ -338,17 +328,6 @@ const Flight = (()=>{
     if(s.mission===1)s.wind*=Math.exp(-h/11500)
     // Crosswind response in the playable low-altitude corridor. RCS has
     // its own supply. In vacuum a pilot must cancel lateral momentum.
-    if(s.mission===1&&s.phase==='ascent'){
-      const prior=s.pitch
-      if(s.time>=3)s.pitch=Math.max(-20,Math.min(20,prior+steer*26*DT))
-      s.rcs=Math.sign(s.pitch-prior)
-      s.tilt=s.pitch*Math.PI/180
-      // The climb controls rotate the stack. Wind still carries the
-      // vehicle sideways until the pilot takes over translation on coast.
-      s.vx+=1.68*(s.wind-s.vx)*DT
-      s.x+=s.vx*DT
-      return
-    }
     const enabled=s.mission===1||!earth||s.phase==='return'&&h<180
     let a=0
     if(enabled){
@@ -421,11 +400,9 @@ const Flight = (()=>{
     s.warp=rate
     // Keep vertical integration below 84 ms in the accelerated solo profile.
     const count=Math.ceil(rate/(solo?10:2))
-    const loss=solo&&thrust?1-quality(s.pitch-climbTarget(s.time),3,18):0
-    const flow=1+.14*loss
     for(let j=0;j<count;j++){
       const dt=DT*rate/count
-      s.power=s.phase==='ascent'&&thrust?Math.min(1,s.fuel/(dt*flow)):0
+      s.power=s.phase==='ascent'&&thrust?Math.min(1,s.fuel/dt):0
       const m=solo?80000+1600*s.fuel:56000+2000*s.fuel+(s.separated?0:9000)
       // Expand the drag surface as air density increases. Reef the
       // decelerator under load so deployment cannot create a velocity jump.
@@ -438,13 +415,10 @@ const Flight = (()=>{
         s.tracked+=dt
         s.tiltMatch+=(alignment-s.tiltMatch)*dt/s.tracked
       }
-      // The solo target is the efficient thrust direction. A mismatch
-      // wastes propellant and reduces useful lift, even at equal burn time.
-      const angle=solo?0:s.pitch*Math.PI/180
+      const angle=s.pitch*Math.PI/180
       s.orbitalSpeed+=motor*Math.sin(angle)*dt
-      const a=motor*Math.cos(angle)*(1-.24*loss)-gravity('earth',s.h)-Math.sign(s.vy)*drag
-      s.tiltWaste+=dt*s.power*(flow-1)
-      s.fuel=Math.max(0,s.fuel-dt*s.power*flow)
+      const a=motor*Math.cos(angle)-gravity('earth',s.h)-Math.sign(s.vy)*drag
+      s.fuel=Math.max(0,s.fuel-dt*s.power)
       vertical(s,a,dt)
       if(!solo&&!s.separated&&s.h>=KARMAN){
         if(s.orbitalSpeed<900||Math.abs(s.pitch-55)>13){finish(s,'Missed orbit');break}
@@ -515,6 +489,6 @@ const Flight = (()=>{
     if(s.phase==='return')returnStep(s,tap)
     else launch(s,thrust||tap)
   }
-  return {make,step,splitWindow,entryDuration,entryCorrection,altitudePlan,hudPlan,padCorrection,climbTarget,pitchTarget,routeInfo,VMAX,checkpoint,gravity,wind,zone,bottom,DT,LIMIT,SAFE_Y,SAFE_X,BURST_TICKS,planets,names,destinations,KARMAN,soloBrake}
+  return {make,step,splitWindow,entryDuration,entryCorrection,altitudePlan,hudPlan,padCorrection,pitchTarget,routeInfo,VMAX,checkpoint,gravity,wind,zone,bottom,DT,LIMIT,SAFE_Y,SAFE_X,BURST_TICKS,planets,names,destinations,KARMAN,soloBrake}
 })()
 if(typeof module!=='undefined')module.exports=Flight

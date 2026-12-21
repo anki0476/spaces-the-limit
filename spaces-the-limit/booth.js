@@ -243,8 +243,7 @@ function guide(s,plan,tell){
     if(plan.cue==='risk')return tell(stage,'Release now','You’re burning the landing reserve.','Release','#ff9779')
     if(plan.cue==='release')return tell(stage,'Release now','Coast to your peak. Keep the cyan fuel.','Release',amber)
     const left=(Math.ceil((plan.burnLeft-.5)*10)/10).toFixed(1)
-    const action=s.time<2.5?'Match tilt with A / D':plan.tiltDir?(plan.tiltDir>0?'Tilt right':'Tilt left'):'Keep the marker in cyan'
-    return tell(stage,action,'Release in '+left+' s  ·  Cyan fuel is for landing.','Hold thrust',plan.tiltDir?amber:cyan)
+    return tell(stage,'Hold to climb','Release in '+left+' s  ·  Cyan fuel is for landing.','Hold thrust')
   }
   if(!s.fuel)return tell(stage,'Out of fuel','Release earlier on your next flight.','Empty',amber)
   const dir=Flight.padCorrection(s),landing=s.phase==='return'
