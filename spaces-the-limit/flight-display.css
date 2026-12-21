@@ -1,0 +1,190 @@
+/* Pair the prediction and reserve with the same tank that measures live fuel. */
+#forecastLabel,#reserveLabel{display:none}
+#app.planning #guide>div:first-child{
+  display:grid;grid-template-columns:auto auto;align-items:baseline;gap:.46em .32em;
+  font:700 1em/1.18 var(--digits);white-space:nowrap
+}
+.planning #guide :is(#forecastLabel,#reserveLabel){
+  display:block;font:600 .94em/1.2 var(--mono);text-align:left;color:#eef5ff
+}
+.planning #guide #reserveLabel{color:var(--ice)}
+.planning #guide.warn :is(#reserveLabel,#gGoal),#reserveRisk{color:#ffae8d}
+#reserveRisk{
+  display:block;font:800 .85em/1.1 var(--mono);text-transform:uppercase;
+  letter-spacing:.1em;margin-top:.7em
+}
+#reserveRisk::before{content:'▲';margin-right:.55em}
+.planning .tank{height:7px}
+.planning #bar{width:var(--has)!important}
+@media(max-width:860px){
+  #app.planning #guide>div:first-child{font-size:clamp(9px,1.42vw,12px)}
+}
+@media(max-width:700px) and (min-height:501px),(max-width:525px){
+  #app.planning #guide>div:first-child{font-size:clamp(9px,2.66vw,13px)}
+}
+@media(max-height:500px) and (min-width:526px) and (max-width:700px){
+  #app.planning .deck{grid-template-columns:1fr 39% 1.12fr}
+  #app.planning #guide>div:first-child{font-size:clamp(8px,1.55vw,10px)}
+}
+
+/* Leave the landing camera unobstructed, with one compact instrument panel. */
+#app.debriefing:not(.selecting) :is(.readings,.systems,.side),
+#app.debriefing.measured #results{display:none}
+#app.debriefing:not(.selecting) .deck{display:block}
+#app.debriefing .command{text-align:left}
+#app.debriefing .notice{margin:0 0 1.15em}
+#app.debriefing .notice h2{
+  font:850 clamp(24px,min(3.08vw,6.1vh),58px)/1.06 var(--mono);
+  font-variant-numeric:tabular-nums;letter-spacing:-.042em
+}
+#flightVerdict{
+  display:flex;align-items:center;gap:.65em;margin-bottom:.82em;
+  font:780 .78em/1.25 var(--mono);letter-spacing:.15em;text-transform:uppercase;color:#ffb588
+}
+#flightVerdict::before{content:"";width:1.42em;height:.83em;transform:skew(-26deg);background:repeating-linear-gradient(90deg,currentColor 0 21%,transparent 21% 37%)}
+.landed #flightVerdict{color:var(--gold)}
+#app.debriefing #hint{margin:.52em 0 0;max-width:none;text-wrap:pretty;font-weight:600;line-height:1.33}
+#flightMetrics{
+  display:grid;grid-template-columns:1fr 1.2fr .9fr;gap:.45em;
+  border-block:1px solid #daeeff44;padding:1.03em 0;margin:1.2em 0 .6em
+}
+#flightMetrics span{font:700 .71em/1.1 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:#c4d8eb}
+#flightMetrics b{display:block;font:700 1.32em/1.11 var(--digits);margin:.24em 0 .11em;color:white;white-space:nowrap}
+#flightMetrics b.miss{color:#ffab86}
+#flightMetrics small{font:500 .83em/1.1 var(--digits);color:#c4d8eb}
+#app.debriefing :is(#bestDelta,#rankGap,#proResult){
+  margin:.5em 0 0;font-size:.91em;line-height:1.25;text-wrap:pretty
+}
+#app.debriefing #bestDelta{font-weight:700;color:var(--ice)}
+#app.debriefing .rewards{display:grid;gap:.6em;grid-template-columns:1fr 1fr;margin-top:1em}
+#app.debriefing .rewards:has(#certificateOpen[hidden]):has(#rankLink[hidden]){display:none}
+#app.debriefing .rewards button{
+  width:100%;margin:0;font:680 .95em/1.12 var(--mono);min-height:3em;
+  padding:.65em .32em;border-radius:6px
+}
+#app.debriefing .rewards #rankLink{
+  grid-column:1/-1;justify-content:start;gap:.32em;min-height:2.2em;
+  border:0;background:transparent;padding:.22em 0;color:#ffca82;
+  font:700 .94em/1.2 var(--digits);text-align:left
+}
+#app.debriefing #rankLink:hover{text-decoration:underline}
+#rankRise{color:var(--ice)}
+#app.debriefing #certificateOpen{background:var(--ice);text-shadow:none;color:#072135;border-color:var(--ice)}
+#app.debriefing #certificateOpen:hover{background:#cafff4}
+#app.debriefing .rewards #certificateOpen:has(+ #nextLevel[hidden]){grid-column:1/-1}
+#app.debriefing .controls{height:clamp(40px,6.8vh,68px);gap:.6em}
+#app.debriefing .controls button{width:100%;font-size:.96em}
+#app.debriefing #burn kbd{display:none}
+#app.debriefing .controls #burn{background:#ffb461;border:none;color:#08172c;text-shadow:none}
+#app.debriefing:not(.booth) .controls #burn{width:100%}
+@media(min-aspect-ratio:6/5){
+  #app.debriefing:not(.selecting) main::after{
+    inset:0;height:auto;
+    background:linear-gradient(90deg,transparent 29%,#03142b36 43%,#03122bdc 62%,#030d20f2),
+      linear-gradient(0deg,#030e224d,transparent 18%)
+  }
+  #app.debriefing:not(.selecting) .deck{
+    left:auto;right:6vw;top:55%;bottom:auto;width:min(37vw,61vh,610px);transform:translateY(-50%)
+  }
+  #app.debriefing .command{font-size:clamp(11px,min(1.25vw,2.07vh),20px)}
+  #app.debriefing #handoff{left:var(--edge);top:auto;bottom:var(--base);transform:none}
+}
+@media(aspect-ratio < 6/5){
+  #app.debriefing:not(.selecting) .deck{bottom:max(3vh,env(safe-area-inset-bottom));width:min(90vw,490px);left:50%;right:auto;transform:translateX(-50%)}
+  #app.debriefing:not(.selecting) main::after{height:max(62vh,410px);background:linear-gradient(transparent,#04132ce6 33%,#030c21fa)}
+  #app.debriefing .command{font-size:clamp(11px,min(3.38vw,1.88vh),17px)}
+  #app.debriefing .notice h2{font-size:2.14em}
+  #app.debriefing #handoff{top:calc(var(--top) + var(--tool) + 5vh)}
+}
+@media(max-height:590px), (max-width:390px) and (max-height:710px){
+  #app.debriefing .notice{margin-bottom:.54em}
+  #flightMetrics{margin:.55em 0 .25em;padding:.55em 0}
+  #app.debriefing .rewards{margin-top:.5em;gap:.35em}
+  #app.debriefing .rewards button{min-height:2.6em;padding:.36em}
+  #app.debriefing .controls{height:34px}
+  #app.debriefing #flightVerdict{margin-bottom:.36em}
+  #app.debriefing .notice h2{font-size:1.85em}
+  #app.debriefing :is(#bestDelta,#rankGap,#proResult,#hint){margin-top:.21em}
+}
+@media(max-height:475px) and (min-aspect-ratio:6/5){
+  #app.debriefing:not(.selecting) .deck{width:43vw;right:3vw;top:57%}
+  #app.debriefing .command{font-size:clamp(9px,2.72vh,11px)}
+  #app.debriefing .rewards #rankLink{min-height:1.72em;margin:0}
+  #flightMetrics small{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes flightReveal{from{transform:translateY(9px)}to{transform:none}}
+  @keyframes rankLift{from{opacity:.75;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes certificateLight{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+  .debriefing .notice{animation:flightReveal .38s ease-out both}
+  .debriefing #rankLink{animation:rankLift .42s .16s ease-out both}
+  .rankedUp #rankRise{animation:rankLift .5s .36s ease-out both}
+  .debriefing #certificateOpen{position:relative;overflow:hidden}
+  .debriefing #certificateOpen::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 28%,#fff9,transparent 72%);animation:certificateLight .83s .54s ease-out both}
+}
+
+/* The 3D world remains visible behind both the invitation and the live demo. */
+#app.attracting main,#app.attracting .tools{display:none}
+#app.attracting header{pointer-events:none}
+#app.attracting #logo{width:clamp(98px,11vw,190px)}
+#app #attract{
+  position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:flex-start;
+  justify-content:center;width:100%;height:100%;padding:0 4vw 0 53vw;text-align:left;
+  background:linear-gradient(90deg,transparent 30%,#04102216 41%,#051328cf 63%,#030e22ed),
+    linear-gradient(0deg,#041122b3,transparent 22%,transparent 82%,#0210206e);
+  border:0;border-radius:0;filter:none;font:700 clamp(12px,min(1.3vw,2.3vh),21px)/1.2 var(--mono)
+}
+#attract .invite{width:100%}
+.reelTag,#reelLabel{
+  display:flex;align-items:center;gap:.95em;color:var(--gold);
+  font:780 .83em/1.3 var(--mono);text-transform:uppercase;letter-spacing:.17em
+}
+.reelTag::before{content:"";width:1.6em;height:.9em;transform:skew(-26deg);background:repeating-linear-gradient(90deg,currentColor 0 22%,transparent 22% 39%)}
+.reelTitle{
+  display:block;font:italic 1000 min(4.52vw,7.45vh,88px)/1.035 "Arial Black",system-ui;
+  text-transform:uppercase;letter-spacing:-.054em;color:var(--paper);margin:.32em 0 .54em -.02em
+}
+.reelTitle em{color:var(--gold)}
+.reelRecord{
+  display:flex;justify-content:space-between;gap:1em;align-items:center;width:min(100%,26em);
+  margin-bottom:1.6em;padding:1.07em 0;border-block:1px solid #cce5ff45
+}
+#reelLabel{color:#d5e6f7;font-size:.7em}
+#reelHeight{display:block;color:var(--ice);font:700 1.7em/1.15 var(--digits);letter-spacing:-.04em;margin-top:.16em;white-space:nowrap}
+#reelLeader{display:flex;align-items:center;gap:.6em;min-width:0}
+#reelName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#reelFlag{width:1.6em;height:1.2em}
+.reelStart{
+  display:flex;align-items:center;justify-content:center;gap:1em;
+  width:min(100%,26em);padding:1.04em .85em;letter-spacing:.06em;text-transform:uppercase;
+  font-weight:850;background:var(--gold);color:#08172c;border-radius:6px;box-shadow:0 7px 36px #ffa24e2e
+}
+.reelStart svg{width:1.4em}
+.reelStart kbd{font-weight:800;border:1.5px solid currentColor}
+.demoCaption,#attract[data-shot=flight] .invite{display:none}
+#app #attract[data-shot=flight]{
+  flex-direction:row;align-items:end;justify-content:space-between;padding:var(--base) var(--edge);
+  background:linear-gradient(0deg,#020b1eec,transparent 32%,transparent 81%,#02102080)
+}
+#attract[data-shot=flight] .demoCaption{display:block;color:white}
+.demoCaption b{display:block;font-size:1.63em;letter-spacing:-.035em;margin-top:.24em}
+#attract[data-shot=flight] .reelStart{width:auto;padding-inline:1.65em}
+@media(max-aspect-ratio:97/100){
+  #app #attract{justify-content:end;padding:0 7vw 5vh;font-size:clamp(12px,min(3.65vw,1.88vh),18px);
+    background:linear-gradient(0deg,#030e21 2%,#04142cf2 28%,transparent 60%,transparent 84%,#0210206e)}
+  .reelTitle{font-size:min(8.5vw,4.7vh);margin:.23em 0 .34em}
+  .reelTitle br:first-child{display:none}
+  .reelTitle br:last-child{display:none}
+  .reelRecord,.reelStart{width:100%}
+  .reelRecord{margin-bottom:1em;padding:.87em 0}
+  #app #attract[data-shot=flight]{align-items:start;justify-content:end;flex-direction:column;gap:1em}
+  #attract[data-shot=flight] .reelStart{width:100%}
+}
+@media(pointer:coarse){
+  .reelStart kbd{display:none}
+  .reelStart span::before{content:"Tap to "}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #app #attract{font-size:clamp(9px,2.7vh,13px)}
+  .reelRecord{margin-bottom:1em}
+}

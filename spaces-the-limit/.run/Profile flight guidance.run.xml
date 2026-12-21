@@ -1,0 +1,5 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Profile flight guidance" type="NodeJSConfigurationType" path-to-js-file="test/forecast-profile.cjs" working-dir="$PROJECT_DIR$">
+    <method v="2" />
+  </configuration>
+</component>

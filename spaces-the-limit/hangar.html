@@ -1,0 +1,48 @@
+<section id="garage" hidden aria-label="Rocket hangar">
+  <div class="bayTop">
+    <button type="button" class="back" id="bayBack">← &nbsp; Main menu</button>
+    <div class="bayTitle">Rocket hangar</div>
+    <div class="bayMode" role="group" aria-label="Display mode">
+      <button type="button" id="baySolid" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></svg>3D model</button>
+      <button type="button" id="bayPrint" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 4h20v16H2zM7 1v22m10-22v22M0 9h24M0 15h24"/></svg>Blueprint</button>
+    </div>
+  </div>
+  <div class="bayMain">
+    <div id="bayStage">
+      <div id="bayViewport" aria-label="Interactive rocket. Drag to rotate. Scroll to zoom."></div>
+      <div class="bayFrame"></div>
+      <div class="bayRef"><span id="drawingRef"></span><span id="drawingNote"></span></div>
+      <div class="bayReadout" id="bayReadout" hidden></div>
+      <div class="bayTools">
+        <button id="toggleSplit" hidden>Assemble</button>
+        <button id="zoomMark" aria-label="Inspect markings" title="Inspect markings"><svg viewBox="0 0 24 24"><path d="M5 22V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg></button>
+        <button id="zoomLess" aria-label="Zoom out" title="Zoom out">−</button>
+        <button id="zoomMore" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="bayHome" aria-label="Reset camera" title="Reset camera"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.6 7M4 4v7h7"/></svg></button>
+      </div>
+      <div id="viewTip">Drag to rotate</div>
+    </div>
+    <div class="bayForm">
+      <div class="bayModel">
+        <div class="bayOverline" id="bayClass"></div>
+        <h2 id="bayModelName"></h2>
+      </div>
+      <div class="bayField">
+        <label for="rocketName">Rocket name</label>
+        <div class="bayName"><input id="rocketName" type="text" autocomplete="off" spellcheck="false" maxlength="18" placeholder="Enter a name"><span id="nameLength"></span></div>
+      </div>
+      <div class="bayField">
+        <label id="countryLabel">Country flag</label>
+        <button id="country" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="countryLabel countryName"><i id="chosenFlag"></i><span id="countryName"></span><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+      </div>
+      <button id="baySave" aria-keyshortcuts="Space"><kbd aria-hidden="true">SPACE</kbd> Equip rocket <span>→</span></button>
+      <p id="bayNote">All models fly and score the same.</p>
+    </div>
+    <div id="fleetList" role="group" aria-label="Rocket models"></div>
+  </div>
+  <dialog id="flagDialog" aria-labelledby="flagTitle">
+    <div class="flagHeader"><strong id="flagTitle">Choose a flag</strong><button id="flagClose" aria-label="Close">×</button></div>
+    <input id="flagSearch" type="search" placeholder="Search countries and territories" aria-label="Search countries and territories" autocomplete="off" spellcheck="false">
+    <div id="flagOptions"></div>
+  </dialog>
+</section>

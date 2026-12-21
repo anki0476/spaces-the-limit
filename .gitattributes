@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.mp3 binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.zip binary
+# Standalone build. Inspect the editable modules instead of the base64 bundle.
+spaces-the-limit/index.html -text -diff

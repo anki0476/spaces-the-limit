@@ -1,0 +1,482 @@
+[
+  {
+    "channel": "chrome",
+    "browser": "159.0.8154.110",
+    "run": 1,
+    "version": 1,
+    "build": "53208dce21aa",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 63,
+        "elapsedMs": 3015.8,
+        "fps": 20.9,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 1932.7,
+        "over50Ms": 2
+      },
+      {
+        "scene": "Separation",
+        "frames": 150,
+        "elapsedMs": 3199.1,
+        "fps": 46.9,
+        "p50Ms": 16.7,
+        "p95Ms": 33.3,
+        "maxMs": 299.9,
+        "over50Ms": 2
+      },
+      {
+        "scene": "Clouds",
+        "frames": 159,
+        "elapsedMs": 3015.7,
+        "fps": 52.7,
+        "p50Ms": 16.7,
+        "p95Ms": 33.3,
+        "maxMs": 85.6,
+        "over50Ms": 3
+      },
+      {
+        "scene": "Landing",
+        "frames": 139,
+        "elapsedMs": 3015.6,
+        "fps": 46.1,
+        "p50Ms": 16.7,
+        "p95Ms": 49.9,
+        "maxMs": 149.9,
+        "over50Ms": 6
+      }
+    ]
+  },
+  {
+    "channel": "chrome",
+    "browser": "159.0.8154.110",
+    "run": 2,
+    "version": 1,
+    "build": "53208dce21aa",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 154,
+        "elapsedMs": 3015.8,
+        "fps": 51.1,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "maxMs": 50.1,
+        "over50Ms": 2
+      },
+      {
+        "scene": "Separation",
+        "frames": 158,
+        "elapsedMs": 3015.6,
+        "fps": 52.4,
+        "p50Ms": 16.7,
+        "p95Ms": 33.3,
+        "maxMs": 50,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Clouds",
+        "frames": 181,
+        "elapsedMs": 3015.6,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 17,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Landing",
+        "frames": 181,
+        "elapsedMs": 3016,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 16.9,
+        "over50Ms": 0
+      }
+    ]
+  },
+  {
+    "channel": "chrome",
+    "browser": "159.0.8154.110",
+    "run": 3,
+    "version": 1,
+    "build": "53208dce21aa",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 180,
+        "elapsedMs": 3015.6,
+        "fps": 59.7,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 33.2,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Separation",
+        "frames": 143,
+        "elapsedMs": 3015.9,
+        "fps": 47.4,
+        "p50Ms": 16.7,
+        "p95Ms": 49.8,
+        "maxMs": 83.1,
+        "over50Ms": 5
+      },
+      {
+        "scene": "Clouds",
+        "frames": 178,
+        "elapsedMs": 3032.4,
+        "fps": 58.7,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 33.5,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Landing",
+        "frames": 181,
+        "elapsedMs": 3015.8,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 17.1,
+        "over50Ms": 0
+      }
+    ]
+  },
+  {
+    "channel": "msedge",
+    "browser": "159.0.4402.72",
+    "run": 1,
+    "version": 1,
+    "build": "53208dce21aa",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 72,
+        "elapsedMs": 3015.7,
+        "fps": 23.9,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 1816.2,
+        "over50Ms": 1
+      },
+      {
+        "scene": "Separation",
+        "frames": 156,
+        "elapsedMs": 3082.5,
+        "fps": 50.6,
+        "p50Ms": 16.7,
+        "p95Ms": 33.3,
+        "maxMs": 216.5,
+        "over50Ms": 2
+      },
+      {
+        "scene": "Clouds",
+        "frames": 181,
+        "elapsedMs": 3015.8,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 16.9,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Landing",
+        "frames": 181,
+        "elapsedMs": 3015.9,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 16.9,
+        "over50Ms": 0
+      }
+    ]
+  },
+  {
+    "channel": "msedge",
+    "browser": "159.0.4402.72",
+    "run": 2,
+    "version": 1,
+    "build": "53208dce21aa",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 175,
+        "elapsedMs": 3015.8,
+        "fps": 58,
+        "p50Ms": 16.7,
+        "p95Ms": 16.9,
+        "maxMs": 33.4,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Separation",
+        "frames": 140,
+        "elapsedMs": 3015.8,
+        "fps": 46.4,
+        "p50Ms": 16.7,
+        "p95Ms": 33.6,
+        "maxMs": 66.7,
+        "over50Ms": 4
+      },
+      {
+        "scene": "Clouds",
+        "frames": 181,
+        "elapsedMs": 3015.6,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 17,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Landing",
+        "frames": 181,
+        "elapsedMs": 3015.7,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 17,
+        "over50Ms": 0
+      }
+    ]
+  },
+  {
+    "channel": "msedge",
+    "browser": "159.0.4402.72",
+    "run": 3,
+    "version": 1,
+    "build": "53208dce21aa",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 145,
+        "elapsedMs": 3015.8,
+        "fps": 48.1,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "maxMs": 66.9,
+        "over50Ms": 1
+      },
+      {
+        "scene": "Separation",
+        "frames": 154,
+        "elapsedMs": 3015.8,
+        "fps": 51.1,
+        "p50Ms": 16.7,
+        "p95Ms": 33.3,
+        "maxMs": 50,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Clouds",
+        "frames": 177,
+        "elapsedMs": 3032.5,
+        "fps": 58.4,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 33.3,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Landing",
+        "frames": 181,
+        "elapsedMs": 3015.6,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 16.9,
+        "over50Ms": 0
+      }
+    ]
+  },
+  {
+    "channel": "chrome",
+    "browser": "159.0.8154.110",
+    "run": 1,
+    "version": 1,
+    "build": "e18c41839199",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 171,
+        "elapsedMs": 3015.9,
+        "fps": 56.7,
+        "p50Ms": 16.7,
+        "p95Ms": 17,
+        "maxMs": 83.3,
+        "over50Ms": 1
+      },
+      {
+        "scene": "Separation",
+        "frames": 129,
+        "elapsedMs": 3015.7,
+        "fps": 42.8,
+        "p50Ms": 16.7,
+        "p95Ms": 49.8,
+        "maxMs": 166.5,
+        "over50Ms": 3
+      },
+      {
+        "scene": "Clouds",
+        "frames": 177,
+        "elapsedMs": 3005.2,
+        "fps": 58.9,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 56.3,
+        "over50Ms": 1
+      },
+      {
+        "scene": "Landing",
+        "frames": 181,
+        "elapsedMs": 3015.9,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 17.1,
+        "over50Ms": 0
+      }
+    ]
+  },
+  {
+    "channel": "chrome",
+    "browser": "159.0.8154.110",
+    "run": 2,
+    "version": 1,
+    "build": "e18c41839199",
+    "viewport": [
+      844,
+      390
+    ],
+    "buffer": [
+      928,
+      429
+    ],
+    "reducedMotion": false,
+    "warmupMs": 1000,
+    "sampleMs": 3000,
+    "scenes": [
+      {
+        "scene": "Launch",
+        "frames": 172,
+        "elapsedMs": 3015.6,
+        "fps": 57,
+        "p50Ms": 16.7,
+        "p95Ms": 33.1,
+        "maxMs": 33.4,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Separation",
+        "frames": 171,
+        "elapsedMs": 3015.9,
+        "fps": 56.7,
+        "p50Ms": 16.7,
+        "p95Ms": 33.1,
+        "maxMs": 33.6,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Clouds",
+        "frames": 179,
+        "elapsedMs": 3015.8,
+        "fps": 59.4,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 33.4,
+        "over50Ms": 0
+      },
+      {
+        "scene": "Landing",
+        "frames": 181,
+        "elapsedMs": 3015.7,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 16.9,
+        "over50Ms": 0
+      }
+    ]
+  }
+]

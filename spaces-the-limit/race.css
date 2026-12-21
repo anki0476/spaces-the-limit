@@ -1,0 +1,99 @@
+/* Challenger controls follow the existing visual hierarchy on each pad. */
+#app{--blueprint:#82e3ff}
+#ghostSwitch,#skillOpen{
+  gap:.64em;width:100%;color:var(--blueprint);background:#11365687;
+  border:1px solid #8ce5ff4d;border-radius:6px;text-align:left;text-shadow:0 1px 5px #031327;
+  font:700 .88em/1.2 var(--mono);padding:.65em .75em;min-height:2.65em
+}
+#ghostSwitch{margin:0 auto 1.2em}
+#boothPad:has(#ghostSwitch:not([hidden])) #dailyRecord{margin:.98em 0 .68em;padding:.76em 0}
+#app #ghostSwitch svg,#skillOpen svg{width:1.34em;height:1.34em;flex:none}
+#ghostSwitch b{color:white;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#ghostSwitch small{margin-left:auto;color:white;font:700 1em var(--digits);white-space:nowrap}
+#ghostSwitch span{flex:none}
+#ghostSwitch i{display:block;width:2.15em;height:1.26em;border-radius:1em;background:#8ba0b2;flex:none}
+#ghostSwitch i::after{content:"";display:block;margin:.17em;width:.92em;height:.92em;border-radius:50%;background:#06243f}
+#ghostSwitch[aria-pressed=true] i{background:var(--blueprint)}
+#ghostSwitch[aria-pressed=true] i::after{transform:translateX(.89em)}
+#ghostSwitch[aria-pressed=false]{color:#c4d0e6;background:#111d2d73;border-color:#a6c7da44}
+#app:not(.booth) #ghostSwitch{max-width:27em;font-size:clamp(11px,1vw,16px);margin:1em auto 0}
+#app #skillOpen{
+  padding:.55em .7em;font-size:.94em;min-height:2.6em;border-color:#a9d4f34a;
+  margin:.6em 0;color:white;background:#537cac27
+}
+#skillOpen svg:first-child{color:var(--blueprint)}
+#skillOpen svg:last-child{width:1em}
+#skillOpen span{margin-left:auto;font-size:.95em;color:var(--blueprint)}
+#app :is(#skillOpen,#ghostSwitch):hover{border-color:var(--blueprint);background:#25507eab}
+
+/* Relative heights share a scale. Cyan is the replay, white is the pilot. */
+#raceLive{
+  position:absolute;top:calc(var(--top) + var(--tool) + 2.3vh);right:var(--edge);
+  z-index:1;font:700 clamp(11px,.96vw,16px)/1.2 var(--mono);width:21em;
+  background:linear-gradient(100deg,#051a35d9,#04193297);padding:.85em 1em;border-radius:6px;
+  border-left:2px solid var(--blueprint);color:var(--blueprint)
+}
+#raceLive>div:not(.raceLines){display:flex;gap:.65em;align-items:center;white-space:nowrap}
+#raceLive div:first-child span{font-size:.88em;text-transform:uppercase;letter-spacing:.12em}
+#racePilot{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#raceHeight,#raceAim{margin-left:auto;color:white;font-family:var(--digits)}
+#raceHeight{font-size:1.16em}
+.raceLines{position:relative;margin:.62em 0 .54em;display:grid;gap:3px}
+.raceLines i{height:3px;background:linear-gradient(to right,var(--blueprint) var(--ghost),#ffffff2b var(--ghost))}
+.raceLines i+i{background:linear-gradient(to right,white var(--pilot),#ffffff2b var(--pilot))}
+.raceLines em{position:absolute;left:var(--cut);top:-2px;height:13px;border-left:2px solid var(--gold)}
+
+#skills{
+  box-sizing:border-box;width:min(560px,93vw);max-width:none;max-height:93dvh;
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;
+  color:#f6faff;background:linear-gradient(125deg,#0f2943,#071529 61%);
+  padding:1.8em 2em;border:1px solid #90d8ff54;border-radius:14px;text-shadow:none;
+  box-shadow:0 20px 85px #020b1acc;font:500 clamp(13px,1.85vh,16px)/1.35 var(--mono)
+}
+#skills::backdrop{background:#020a1eb8;backdrop-filter:blur(6px)}
+.skillHeader,.traceLegend,.traceFoot{display:flex;align-items:center;justify-content:space-between;gap:.65em}
+#skillMission{color:var(--gold);font-size:.79em;font-weight:780;letter-spacing:.13em;text-transform:uppercase}
+#skills h2{filter:none;font:800 2em/1.2 var(--mono);letter-spacing:-.04em;margin:.16em 0 0;color:white}
+#skillsClose{border:1px solid #d0ecff70;color:white;background:#183552;border-radius:50%;width:2.6em;height:2.6em;flex:none}
+#skillChart{background:#030f22a8;border-radius:8px;padding:.9em 1em;margin:1.15em 0 0}
+.traceLegend{font:720 .93em/1.2 var(--mono);flex-wrap:wrap}
+#playerTrace{color:var(--gold)}
+#ghostTrace,#raceSummary{color:var(--blueprint)}
+#skillChart svg{display:block;width:100%;height:clamp(65px,11vh,115px);margin:.85em 0 .38em}
+#skillChart path[id]{stroke-width:2.25;fill:none;vector-effect:non-scaling-stroke}
+#playerPath{stroke:var(--gold)}
+#ghostPath{stroke:var(--blueprint);stroke-dasharray:4 3}
+#playerCut{fill:var(--gold)}
+#ghostCut{fill:var(--blueprint)}
+.traceFoot{color:#ccdef5;font:600 .89em/1.4 var(--digits)}
+#raceSummary{margin-top:.66em;font-size:.93em;font-weight:680}
+#skillRows{margin:1em 0}
+#skillRows>div{display:grid;grid-template-columns:1fr auto;align-items:center;padding:.75em 0;border-bottom:1px solid #bed9fa2b}
+#skillRows dt{font-weight:650}
+#skillRows dd{margin:0;color:var(--ice);font:700 1.21em/1.2 var(--digits)}
+#skillRows small{font:500 .89em/1.4 var(--mono);grid-column:1/-1;color:#b2cce1;margin-top:.15em}
+.skillNote{color:#adc0da;font-size:.86em}
+@media(max-width:750px),(max-height:500px){
+  #app #skillOpen{margin:.32em 0;min-height:2.32em;padding:.34em .55em}
+  #ghostSwitch{margin:0 0 .7em;padding:.41em .55em;min-height:2.5em}
+  #boothPad:has(#ghostSwitch:not([hidden])) #dailyRecord{margin:.55em 0;padding:.5em 0}
+  #raceLive{font-size:10px;top:calc(var(--top) + var(--tool) + 5vh);padding:.6em .7em;width:19.5em}
+}
+@media(max-width:550px) and (orientation:portrait){
+  #raceLive{top:calc(var(--top) + var(--tool) + 7vh);left:var(--edge);right:auto;width:min(56vw,20em)}
+  #skills{padding:1.25em}
+  #skills h2{font-size:1.75em}
+  #skillChart{padding:.8em}
+}
+@media(max-height:450px) and (orientation:landscape){
+  #raceLive{font-size:9px;top:calc(var(--top) + var(--tool) + 6px)}
+  #boothPad:has(#ghostSwitch:not([hidden])) #dailyRecord{margin:.36em 0;padding:.36em 0}
+  #ghostSwitch{margin:0 0 .47em}
+  #app.debriefing .notice:has(#skillOpen:not([hidden])) #flightMetrics{padding:.35em 0}
+}
+@media(max-height:680px){
+  #skillRows>div{padding:.53em 0}
+  #skills{padding:1em 1.3em}
+  #skillChart{margin-top:.7em}
+  #skillRows{margin:.55em 0}
+}

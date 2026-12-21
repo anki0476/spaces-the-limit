@@ -1,0 +1,5 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Flight and audio tests" type="NodeJSConfigurationType" node-parameters="--test --test-reporter=spec" path-to-js-file="test/flight.test.js" application-parameters="test/radio.test.js test/applause.test.js" working-dir="$PROJECT_DIR$">
+    <method v="2" />
+  </configuration>
+</component>

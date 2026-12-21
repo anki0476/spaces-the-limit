@@ -1,0 +1,74 @@
+:root{--mono:"Segoe UI",system-ui,sans-serif;--ice:#8df6e7;--gold:#ffb762}
+body{height:100dvh;overflow:auto;background:#040e20}
+#leaderboard.broadcast{
+  position:relative;height:100%;min-height:460px;--art:min(34vh,22vw);
+  --unit:min(1vw,1.78vh);font-size:calc(1.17 * var(--unit))
+}
+.broadcast .lbAtmosphere::after{top:60%;opacity:.58}
+.broadcast #lbStars,.broadcast .lbPlatform canvas{width:100%;height:100%}
+.studio{width:min(93vw,172vh);height:100%;display:grid;grid-template-rows:14% 77% 9%;margin:auto}
+.studio header,.studio footer,.studio .line,.runner,.fuelLabel,.instrument h2{display:flex;align-items:center;justify-content:space-between}
+.studio header{border-bottom:var(--hairline);position:relative}
+.studio h1,.leaders h2{font:italic 1000 2.65em/1.1 "Arial Black",system-ui;text-transform:uppercase;margin:0;letter-spacing:-.06em}
+.studio h1{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.studio em{color:var(--gold)}
+#brand{width:9em}
+#brand svg{display:block;width:100%}
+.micro,#signal,.studio footer{font-weight:720;letter-spacing:.14em;text-transform:uppercase;font-size:.84em;color:#b3cde6}
+#signal{display:flex;align-items:center;gap:.82em;color:var(--ice)}
+#signal:before{content:"";width:.7em;height:.7em;border-radius:50%;background:currentColor;box-shadow:0 0 12px}
+[data-state=idle] #signal{color:#a6bed6}
+.studio main{display:grid;grid-template-columns:48% 52%;align-items:center}
+#feature{position:relative;display:flex;align-items:center;min-width:0;height:100%;padding:0 0 10vh 2%}
+.instrument{z-index:1;width:62%}
+.instrument h2{justify-content:flex-start;gap:.42em;font:900 2.28em/1.15 var(--mono);letter-spacing:-.04em;margin:.23em 0 .08em}
+#pilotName{overflow-wrap:anywhere}
+.badgeFlag{background-size:1600% 1600%;display:inline-block;width:1.46em;height:1.095em;flex:none}
+#pilotBadge{width:1em;height:.75em;border-radius:2px}
+#phase{color:var(--gold)}
+#model{color:#bccde1;font-weight:650}
+#peakLabel{margin-top:2.6em}
+#peak,#target,.fuelLabel b{display:block;font-family:var(--data);font-weight:700;letter-spacing:-.065em;white-space:nowrap}
+#peak{font-size:3.35em;margin:.1em 0 .45em;color:var(--ice)}
+#target{margin:.18em 0 1.16em;font-size:1.83em;color:#ffcd82}
+.fuelLabel,.fuelStrip{width:91%}
+.fuelLabel b{font-size:1.27em;color:white}
+.fuelStrip{height:.7em;margin-top:.6em;background:#cedffa30;mask-image:repeating-linear-gradient(90deg,black 0 4.4%,transparent 4.4% 5%)}
+.fuelStrip i{display:block;height:100%;width:var(--fuel);background:var(--ice)}
+#ghostFeed{font:700 .97em/1.3 var(--mono);color:#88dcff;margin-top:1em;overflow-wrap:anywhere}
+#feature:has(#ghostFeed:not([hidden])) #peakLabel{margin-top:1.25em}
+.broadcast #vehicle{position:absolute;right:2%;width:36%;height:76%;--medal:#7cf5ec;background:radial-gradient(ellipse closest-side,#569ad550,transparent)}
+.message{position:absolute;bottom:6%;left:2%;width:92%;min-height:10%;display:flex;align-items:center;color:#ffce8c;font-weight:740;font-size:1.34em;line-height:1.18;border-left:.26em solid;padding:.42em .8em;background:linear-gradient(90deg,#ffb76220,transparent)}
+[data-state=lost] .message{color:#ff9781}
+[data-state=won] .message{color:var(--ice)}
+.leaders{padding-left:7%;border-left:var(--hairline);height:88%;min-width:0}
+.leaders h2{font-size:1.88em}
+#total{font:700 1.02em var(--data);color:var(--ice)}
+.broadcast #lbStage{width:100%;margin:2vh auto 1.6vh}
+.broadcast .lbPod{align-items:center;min-width:0}
+.broadcast .lbPod .lbMedal{font-size:1.07em}
+.broadcast .lbPod[data-slot="1"] .lbMedal{font-size:1.38em}
+.broadcast .lbPod .lbPilot{font-size:1.1em;margin:.72em 0 .2em;gap:.35em}
+.broadcast .lbPod .lbScore{font-size:1.1em;letter-spacing:-.07em}
+#ranking{background:#08193394}
+.runner{border-top:var(--hairline);height:5.3vh;gap:1.28em;padding:0 .9em;font-size:1.03em}
+.runner .lbRank{color:#aec2dd;min-width:2em}
+.runner .lbScore{margin-left:auto}
+.invite{border-block:var(--hairline);text-align:center;font-size:1.06em;padding:1.2em;color:#cdddef}
+.studio footer{border-top:var(--hairline);font-size:.8em;letter-spacing:.12em}
+.studio footer strong{color:var(--ice)}
+@media(max-aspect-ratio:6/5){
+  #leaderboard.broadcast{--unit:min(1.84vw,1.17vh);--art:min(21vh,33vw);height:max(100dvh,144vw);min-height:560px}
+  .studio{grid-template-rows:8% 87% 5%;width:90vw}
+  .studio main{grid-template-columns:100%;grid-template-rows:48% 52%}
+  .studio h1{font-size:2.15em}
+  #feature{padding-bottom:6vh}
+  .instrument h2{font-size:2.05em}
+  #peakLabel{margin-top:1.25em}
+  #peak{font-size:2.9em;margin-bottom:.28em}
+  #target{margin-bottom:.58em}
+  .leaders{padding:1.3vh 0 0;border:0;border-top:var(--hairline);height:100%}
+  .broadcast #lbStage{margin:.8vh auto}
+  .runner{height:3.6vh}
+  .studio footer{font-size:.73em}
+}

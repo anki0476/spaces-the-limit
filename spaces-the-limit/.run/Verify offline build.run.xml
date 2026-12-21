@@ -1,0 +1,5 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Verify offline build" type="NodeJSConfigurationType" node-parameters="--test --test-reporter=spec" path-to-js-file="test/build.test.js" working-dir="$PROJECT_DIR$">
+    <method v="2" />
+  </configuration>
+</component>

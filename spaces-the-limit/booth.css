@@ -1,0 +1,225 @@
+/* The booth starts on the live pad. Keep the central sun and rocket clear. */
+#app.booth{--paper:#fff6e4;--hair:1px solid #deedff47;--line:#bfd9f149}
+.booth .boothExpand{order:3}
+.booth[data-booth=pad] .tools button:disabled{display:flex;opacity:.55;cursor:default}
+#otherMissions{
+  width:100%;height:clamp(44px,7.15vh,72px);margin-top:clamp(10px,1.85vh,22px);
+  font-size:clamp(14px,min(1.24vw,2.25vh),21px);font-weight:650;gap:.8em;
+  border:1px solid #c3ddff59;border-radius:7px;background:#132b4580;
+  text-shadow:inherit;backdrop-filter:blur(8px);position:relative;
+}
+#otherMissions svg{width:1.42em;stroke-width:1.6}
+#otherMissions svg:first-child{color:var(--ice)}
+#otherMissions svg:last-child{position:absolute;right:1.12em;width:1.22em}
+#otherMissions:is(:hover,:focus-visible){background:#1a4560bb;border-color:var(--ice);filter:none}
+#otherMissions:disabled{opacity:.55;cursor:default}
+.booth #flagDialog{pointer-events:auto}
+.booth #flagDialog button{background:transparent;border:none;gap:9px;font-weight:600}
+.booth #flagDialog button:is(:hover,:focus-visible){background:#add5ff22}
+.booth #flagDialog button[aria-pressed=true]{background:#ffa84721}
+.booth #flagDialog #flagClose{font-size:23px}
+/* Keep the live print in view while browsing flags on the launch pad. */
+.booth:not(.selecting) #flagDialog{
+  width:min(43vw,480px);height:min(80dvh,565px);
+  margin:auto 0;left:73%;right:auto;transform:translateX(-50%)
+}
+.booth:not(.selecting) #flagDialog::backdrop{
+  background:linear-gradient(90deg,transparent 34%,#03142ab5 54%,#021022db 70%);
+  backdrop-filter:none
+}
+.booth:not(.selecting) #flagOptions{max-height:none;flex:1}
+#app.booth[data-booth=pad] main::before{
+  inset:0;height:100%;
+  background:linear-gradient(90deg,transparent 28%,#02122b0a 43%,#051229b8 62%,#041024eb),
+    linear-gradient(0deg,#041122c9,transparent 22%,transparent 82%,#02102068);
+}
+#app.booth[data-booth=pad] main::after,.booth[data-booth=pad] :is(.flight-status,.readings,.systems,.notice,#met),
+.booth:is([data-booth=pad],[data-booth=result],[data-booth=paused]) .side{display:none}
+.booth[data-booth=pad] #logo{display:block;width:clamp(96px,10.7vw,200px)}
+.booth[data-booth=pad] header{z-index:3}
+.booth[data-booth=pad] .deck{
+  width:min(38vw,66vh,620px);left:73%;right:auto;bottom:auto;top:51%;
+  transform:translate(-50%,-50%);display:block;
+}
+.booth[data-booth=pad] .command{text-align:left}
+#boothPad{font-size:clamp(14px,min(1.42vw,2.48vh),23px);text-shadow:none}
+.challengeLabel,#padLocation,#pilotFields .fieldLabel,.boothTarget span{
+  font-weight:740;text-transform:uppercase;letter-spacing:.16em;font-size:.68em;
+}
+.challengeLabel,#padLocation{display:flex;align-items:center;gap:1em;color:var(--gold)}
+.challengeLabel i{height:.86em;width:1.6em;transform:skewX(-26deg);background:repeating-linear-gradient(90deg,currentColor 0 22%,transparent 22% 39%)}
+#boothPad h2{
+  font:italic 1000 min(4.94vw,8.6vh,81px)/1.06 "Arial Black",system-ui;
+  text-transform:uppercase;letter-spacing:-.062em;white-space:nowrap;
+  color:var(--paper);margin:.1em 0 .13em -.03em;filter:none;
+}
+#boothPad em{color:var(--gold)}
+#boothPad[data-program="3"] h2{font-size:min(4.2vw,7.2vh,68px)}
+#boothPad p{font:520 1em/1.45 var(--mono);color:#e6effb;margin:0;text-wrap:balance}
+.boothTarget{
+  margin:1.55em 0 1.4em;display:flex;align-items:center;gap:.65em;
+  padding:1em 0;border-block:1px solid var(--line);
+}
+#boothPad svg,#nextPilot svg,#padLocation svg{
+  stroke:currentColor;stroke-width:1.85;fill:none;stroke-linejoin:round;stroke-linecap:round;flex:none;
+}
+.boothTarget svg{width:1.56em;color:var(--gold)}
+.boothTarget span{letter-spacing:.115em;font-size:.72em;color:#fff3da}
+.boothTarget strong{font:740 1.46em/1 var(--digits);letter-spacing:-.04em;margin-left:auto;color:var(--ice)}
+#proTarget{
+  display:flex;align-items:center;gap:.7em;white-space:nowrap;color:var(--gold);
+  font-size:.85em;font-weight:800;margin:-.75em 0 1.3em;
+}
+#proTarget b{font-weight:600;overflow:hidden;text-overflow:ellipsis;color:#f7f5ec}
+#proTarget strong{margin-left:auto;font:700 1.15em var(--digits)}
+#proResult{color:var(--gold);margin-top:.45em;font-weight:720}
+#proFlight{color:var(--gold);font-weight:750;letter-spacing:.07em;margin-left:1em}
+@media(max-width:700px){#proFlight{flex-basis:100%;margin:0}}
+@media(max-height:490px) and (orientation:landscape){
+  #proTarget{margin:-.4em 0 .65em}
+  #boothPad:has(#proTarget:not([hidden])) #boothBrief{display:none}
+}
+#pilotFields{display:grid;grid-template-columns:1.14fr 1fr;gap:.78em}
+#pilotFields>*{min-width:0}
+#pilotFields .fieldLabel{display:block;margin-bottom:.65em;color:#c1d3e9}
+.pilotField{
+  width:100%;height:clamp(44px,6.7vh,70px);border:var(--hair);border-radius:7px;
+  display:flex;align-items:center;padding:0 .83em;gap:.6em;background:#081a3096;
+  font-size:1em;pointer-events:auto;cursor:text;position:relative;
+}
+#pilotCountry{cursor:pointer;font-weight:580}
+#pilotFields .pilotEntry{font:inherit;letter-spacing:inherit;margin:0;color:#d4e7fa}
+#pilotCountryName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.89em}
+.pilotField:focus-within,.pilotField:hover{border-color:#a4efff;background:#112b44ba}
+#callsign{
+  display:block;min-width:0;width:100%;background:none;outline:none;border:none;padding:0;
+  font:700 clamp(16px,1em,24px)/1.5 var(--digits);color:white;letter-spacing:.015em;
+  user-select:text;-webkit-user-select:text;touch-action:manipulation;
+}
+.pilotField svg{margin-left:auto;width:1em;color:#d4e7fa;pointer-events:none}
+#pilotFields[inert]{opacity:.72}
+.booth[data-booth=pad] .controls{margin-top:clamp(16px,3.5vh,45px);height:clamp(54px,8.5vh,88px)}
+.booth:is([data-booth=pad],[data-booth=result]) #burn{
+  background:#ffb461;color:#07172d;border:none;box-shadow:0 6px 26px #f38f2130,inset 0 1px #fff8;
+  text-shadow:none;font-weight:800;overflow:hidden;
+}
+.booth[data-booth=pad] #burn{width:100%;font-size:clamp(14px,min(1.35vw,2.5vh),22px);gap:.95em}
+.booth[data-booth=pad] #burn kbd{border:1.5px solid currentColor;font-weight:800;padding:.29em .53em}
+.booth[data-booth=pad] #burn strong{font-weight:820}
+.booth[data-booth=pad] #burn::after{
+  background:#fff2ce;height:5px;inset:auto 0 0;transform:scaleX(var(--count,0));
+}
+.booth[data-booth=pad] #burn.held{background:#90f4df}
+.booth:is([data-booth=pad],[data-booth=result]) #burn:hover{filter:brightness(1.08)}
+#padLocation{
+  position:absolute;left:var(--edge);bottom:var(--base);color:#fff6e4;font-size:clamp(10px,.88vw,16px)
+}
+#padLocation svg{color:var(--gold);width:1.74em}
+#padLocation i{width:2.5em;height:1px;background:#fff7e5aa}
+#flightPilot{display:inline-flex;gap:.62em;align-items:center;color:var(--ice);margin-left:1.1em}
+#flightPilot i{width:1.65em;height:1.24em}
+#pilotTag{max-width:15ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.booth[data-booth=result] .controls button{width:48%;font-size:1em}
+#nextPilot{gap:.6em;font-weight:680}
+#nextPilot svg{width:1.24em}
+.booth[data-booth=result] #burn strong{letter-spacing:.035em}
+.booth[data-booth=flight] .notice h2{font-size:clamp(16px,1.55vw,28px)}
+.booth[data-booth=flight] .controls .suggest{box-shadow:inset 0 0 0 1px var(--ice);background:#075b68bd}
+.booth[data-cue=release] #burn,.booth[data-cue=tap] #burn{
+  background:#ffb461;color:#111d32;text-shadow:none;border-color:#ffe3b0;
+}
+@media(max-width:1000px){
+  .booth[data-booth=pad] .deck{width:41vw;left:74%}
+  #boothPad h2{font-size:5.25vw}
+  #pilotFields{gap:.55em}
+  .pilotField{padding:0 .6em;gap:.4em}
+  .booth[data-booth=result] #burn kbd{display:none}
+}
+@media(max-width:700px){
+  .booth .flight-status{flex-wrap:wrap;row-gap:.35em}
+  .booth #camera{display:none}
+  .booth .tools #missions{font-size:11px}
+}
+@media(max-aspect-ratio:97/100){
+  .booth:not(.selecting) #flagDialog{
+    width:min(92vw,510px);height:min(52dvh,540px);margin:0 auto;
+    inset:auto 0 max(2.5dvh,env(safe-area-inset-bottom));transform:none;padding:14px
+  }
+  .booth:not(.selecting) #flagDialog::backdrop{
+    background:linear-gradient(0deg,#021022ef 30%,#041327ca 50%,transparent 66%)
+  }
+  #app.booth[data-booth=pad] main::before{
+    background:linear-gradient(0deg,#041326 3%,#071831ef 28%,#031124ad 46%,transparent 62%,transparent 85%,#0310257a)
+  }
+  .booth[data-booth=pad] .deck{width:min(89vw,510px);top:auto;left:50%;bottom:var(--base);transform:translateX(-50%)}
+  #boothPad h2{font-size:min(10.8vw,5.8vh,65px)}
+  #boothPad[data-program="3"] h2{font-size:min(9.7vw,5vh,58px)}
+  #boothPad{font-size:clamp(14px,3.45vw,19px)}
+  #boothPad p{font-size:.97em}
+  .boothTarget{margin:1.85vh 0;padding:1.35vh 0}
+  .booth[data-booth=pad] .controls{height:clamp(50px,7vh,70px);margin-top:2.3vh}
+  #otherMissions{height:clamp(40px,5.8vh,58px);margin-top:1.2vh}
+  #padLocation{display:none}
+  .booth[data-booth=pad] #logo{width:min(24vw,12.5vh)}
+  .booth[data-booth=pad] header{top:max(3vh,env(safe-area-inset-top))}
+}
+@media(max-height:600px) and (min-aspect-ratio:97/100){
+  .booth[data-booth=pad] .deck{width:min(45vw,450px);left:74%;top:55%}
+  #boothPad h2{font-size:min(5.5vw,9.6vh)}
+  #boothPad{font-size:clamp(12px,3.1vh,15px)}
+  .boothTarget{padding:1.75vh 0;margin:2.7vh 0}
+  .pilotField{height:clamp(35px,9.2vh,46px)}
+  .booth[data-booth=pad] .controls{margin-top:3.2vh;height:clamp(40px,11.7vh,58px)}
+  #otherMissions{height:clamp(33px,9vh,45px);margin-top:1.7vh;font-size:13px}
+  .booth[data-booth=pad] #logo{width:21vh}
+  #callsign{font-size:14px}
+  .booth[data-booth=flight] .notice h2{font-size:13px}
+  .booth[data-booth=result] #burn strong{font-size:.9em}
+}
+@media(max-height:405px) and (orientation:landscape){
+  .booth:not(.selecting) #flagDialog{padding:10px;gap:5px;height:90dvh}
+  .challengeLabel,#padLocation{display:none}
+  .booth[data-booth=pad] .deck{top:56%}
+  .boothTarget{padding:1.3vh 0;margin:2.1vh 0}
+  #pilotFields .fieldLabel{font-size:9px;margin-bottom:4px}
+}
+@media(max-height:360px) and (orientation:landscape){
+  #boothPad p{font-size:11px}
+  .booth[data-booth=pad] .controls{margin-top:2vh}
+  .boothTarget{margin:1.6vh 0}
+}
+@media(pointer:coarse){.booth #burn kbd{display:none}}
+
+.booth:not([data-booth=result]) #rankGap{display:none}
+#rankGap{margin-top:.4em;color:#fff3df;font-weight:650}
+#handoff{
+  position:fixed;top:max(13vh,76px);left:50%;transform:translateX(-50%);
+  z-index:40;display:flex;gap:14px;align-items:center;border:1px solid #ffce9366;
+  padding:5px 6px 5px 17px;background:#07172bea;box-shadow:0 4px 20px #050f2044;
+  font:600 clamp(12px,1vw,18px)/1.2 var(--mono);border-radius:36px;
+  pointer-events:auto;text-shadow:none;white-space:nowrap;color:#fffaef
+}
+#handoffSeconds{color:var(--gold);font-variant-numeric:tabular-nums}
+#app #handoff #keepPilot{
+  border-radius:24px;color:#081727;background:var(--ice);height:34px;
+  padding:0 1.2em;font:750 1em var(--mono);border:0
+}
+#handoff #keepPilot:hover{filter:brightness(1.12)}
+#flagDialog #handoff{position:static;transform:none;align-self:center}
+#leaderboard #handoff{top:auto;bottom:10vh}
+@media(max-width:680px){
+  #handoff{top:max(15vh,90px)}
+  #leaderboard #handoff{bottom:15vh}
+  .booth[data-booth=result] #rankLink{font-size:1em;min-height:32px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #handoff{top:17vh;padding:3px 4px 3px 12px;gap:9px;font-size:11px}
+  #app #handoff #keepPilot{height:28px}
+  #app.booth[data-booth=result] #rankLink{min-height:26px;margin-top:.5em}
+  .booth[data-booth=result] #results{margin-top:.4em}
+}
+@media(max-width:360px) and (orientation:portrait){
+  .challengeLabel{display:none}
+  .boothTarget{margin:1.2vh 0;padding:1vh 0}
+  #boothPad p{font-size:12px}
+}

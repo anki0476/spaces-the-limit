@@ -1,0 +1,52 @@
+<dialog id="leaderboard" aria-label="Altitude Run leaderboard">
+  <div class="lbAtmosphere" aria-hidden="true"><canvas id="lbStars"></canvas></div>
+  <div class="lbLayout">
+    <div class="lbHead">
+      <button type="button" id="lbBack" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Back</span></button>
+      <div class="lbTitle">
+        <div class="challengeLabel"><i></i> Altitude Run</div>
+        <h2 id="lbHeading">Leader<em>board</em></h2>
+      </div>
+      <div class="lbMeta"><time id="lbDay"></time><span id="lbCount"></span></div>
+      <button type="button" id="lbClose" aria-label="Close leaderboard"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <section id="lbScroll" aria-label="Today’s standings">
+      <div id="lbStage" aria-label="Podium"></div>
+      <div id="lbInvite"></div>
+      <div id="lbField">
+        <div class="lbGrid lbCols" aria-hidden="true">
+          <span>Rank</span><span>Pilot</span><span>Rocket</span><span>Pad error</span><span>Touchdown</span><span>Altitude</span>
+        </div>
+        <div id="lbRows"></div>
+      </div>
+    </section>
+    <section id="lbDetail" hidden aria-label="Pilot flight record">
+      <div class="lbPortrait">
+        <canvas id="lbShip" role="img"></canvas>
+        <button id="lbZoom" aria-pressed="false">Inspect markings</button>
+      </div>
+      <div class="lbReport">
+        <div class="lbOverline" id="lbPlace"></div>
+        <h3><i id="lbFlag"></i><span id="lbName" dir="auto"></span></h3>
+        <div id="lbModel"></div>
+        <div class="lbMetric">Best safe altitude</div>
+        <div id="lbAltitude"></div>
+        <dl id="lbStats"></dl>
+        <div id="proDesk" hidden>
+          <div id="proNow" role="status"></div>
+          <label><input type="checkbox" id="proVerified"> I verified this pro’s flight and have permission to display it.</label>
+          <div><button id="pinPro" disabled>Set pro target</button><button id="clearPro">End challenge</button></div>
+        </div>
+        <div class="lbBrowse">
+          <button id="lbPrevious" aria-label="Previous pilot"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+          <span id="lbIndex"></span>
+          <button id="lbNext" aria-label="Next pilot"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <div class="lbFoot">
+      <div class="lbRules"><span id="lbLocal"></span><span>Highest safe altitude wins. Ties favor lower pad error, then slower touchdown.</span></div>
+      <button id="lbMine" hidden></button>
+    </div>
+  </div>
+</dialog>

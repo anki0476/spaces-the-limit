@@ -1,0 +1,21 @@
+# Local planning, recovery copies and previous game versions
+/SPACES-THE-LIMIT-BOOTH-PLAN.md
+/local-backups/
+/retroburn/
+/retroburn-indie/
+/retroburn-ridge/
+/spaces-the-limit-before-hangar/
+/spaces-the-limit-continuous-sky/
+/spaces-the-limit-pre-radio/
+/spaces-the-limit/archived-experiment/
+
+# Only share reviewed, portable WebStorm configurations from .run/.
+.idea/
+*.iml
+*.iws
+*.local
+.env
+.env.*
+__pycache__/
+*.pyc
+/spaces-the-limit/index.html.part

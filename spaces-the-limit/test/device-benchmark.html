@@ -1,0 +1,174 @@
+<!-- Appended to the packaged game shell by device-benchmark.mjs -->
+<style>
+#app { display:none!important }
+#bench {
+  position:fixed; inset:0; z-index:20; display:flex; overflow:auto; touch-action:pan-y;
+  padding: max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+  color:#fff6e1; font:500 15px/1.45 system-ui;
+}
+#bench section { margin:auto; width:min(100%,32rem); background:#08132bef; border:1px solid #ffffff40; border-radius:14px; padding:clamp(15px,4vw,26px) }
+#bench h1 { color:#ffbb71; font:bold 23px/1.2 system-ui; margin:4px 0 10px }
+#bench small { display:block; color:#8df6e7; font:bold 12px/1.5 monospace; letter-spacing:1px }
+#bench p { margin:8px 0 }
+#bench table { width:100%; border-collapse:collapse; font:13px/1.4 monospace; text-align:right }
+#bench td,#bench th { padding:7px 0; border-bottom:1px solid #ffffff30 }
+#bench tr>:first-child { text-align:left }
+#bench th { color:#8df6e7 }
+#bench button { border:1px solid #ffffff60; padding:0 14px; font:bold 14px system-ui; height:44px; border-radius:8px; margin-top:8px }
+#bench #runBench { background:#ffb762; color:#09172b }
+#bench textarea { width:100%; height:8em; user-select:text }
+#bench.active section { display:flex; margin:0 auto auto; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px }
+#bench.active button { margin:0 }
+#bench.active header { display:none }
+</style>
+<div id="bench" hidden>
+  <section>
+    <header><small>SPACE’S THE LIMIT</small><h1>Flight benchmark</h1><small id="benchDimensions"></small></header>
+    <p id="benchNote" role="status"></p>
+    <div id="benchResults" hidden>
+      <table>
+        <thead><tr><th>Scene</th><th>FPS</th><th>P50 ms</th><th>P95 ms</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p>Frame intervals include browser scheduling and display refresh. Lower times are better. The slowest 5% of frames exceed or match P95.</p>
+      <button id="copyBench">Copy JSON</button>
+      <button id="saveBench">Save JSON</button>
+      <textarea id="manualBench" aria-label="Copy benchmark data" readonly hidden></textarea>
+    </div>
+    <button id="runBench">Run benchmark</button>
+  </section>
+</div>
+<script type="module">
+// Restrict game modules to a blank, in-memory design even when this page
+// shares an origin with an active game. No changes to the real Storage.
+const el = id => document.getElementById(id)
+const box = el('bench'), note = el('benchNote'), run = el('runBench')
+const results = el('benchResults'), manual = el('manualBench')
+const intro = 'Four flight scenes in about 16 seconds. Keep this window visible and its size fixed. Results stay on this device.'
+const build = '__GAME_HASH__'
+const clips = [['Launch',-.6],['Separation',8.3],['Clouds',17.1],['Landing',30.7]]
+const sampleMs = 3000, warmupMs = 1000
+let request, data, replay
+
+function stop(message) {
+  cancelAnimationFrame(request)
+  request = null
+  box.classList.remove('active')
+  note.textContent = message
+  run.textContent = 'Run again'
+}
+function fail(error) {
+  console.error(error)
+  stop('Could not render the benchmark. Open the original file directly in a WebGL 2 browser and reload.')
+  box.hidden = false
+  run.hidden = true
+}
+
+function start() {
+  results.hidden = manual.hidden = true
+  manual.value = ''
+  el('copyBench').textContent = 'Copy JSON'
+  box.classList.add('active')
+  run.textContent = 'Stop'
+  const canvas = document.querySelector('body > canvas')
+  data = {
+    version:1, build, viewport:[innerWidth,innerHeight], buffer:[canvas.width,canvas.height],
+    reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    warmupMs, sampleMs, scenes:[]
+  }
+  function clip() {
+    const i = data.scenes.length, [scene,offset] = clips[i]
+    note.textContent = (i+1)+' / '+clips.length+'  ·  '+scene
+    const times = []
+    let warm, begin, previous
+    function frame(ms) {
+      warm ??= ms
+      const dt = previous === undefined ? 1/60 : (ms-previous)/1000
+      // One interval for each draw, including the last draw of the clip.
+      if (begin !== undefined) {
+        times.push(ms-previous)
+        const elapsed = ms-begin
+        if (elapsed >= sampleMs) {
+          times.sort((a,b)=>a-b)
+          const percentile = q => +(times[Math.ceil(times.length*q)-1]).toFixed(2)
+          data.scenes.push({
+            scene, frames:times.length, elapsedMs:+elapsed.toFixed(2),
+            fps:+(times.length*1000/elapsed).toFixed(1), p50Ms:percentile(.5), p95Ms:percentile(.95),
+            maxMs:percentile(1), over50Ms:times.filter(t=>t>50).length
+          })
+          if (data.scenes.length < clips.length) clip()
+          else finish()
+          return
+        }
+      } else if (ms-warm >= warmupMs) begin = ms
+      const {state,countdown} = replay(offset+(begin === undefined ? 0 : (ms-begin)/1000))
+      Scene.draw(state, Math.min(.1,dt), true, countdown)
+      previous = ms
+      request = requestAnimationFrame(frame)
+    }
+    request = requestAnimationFrame(frame)
+  }
+  clip()
+}
+
+function finish() {
+  stop('Rendering cadence during each 3-second sample')
+  const rows = box.querySelector('tbody')
+  rows.replaceChildren()
+  for (const row of data.scenes) {
+    const tr = rows.insertRow()
+    for (const v of [row.scene,row.fps,row.p50Ms,row.p95Ms]) tr.insertCell().textContent = v
+  }
+  results.hidden = false
+}
+
+el('copyBench').onclick = async event => {
+  const value = JSON.stringify(data,null,2)
+  try {
+    await navigator.clipboard.writeText(value)
+    event.target.textContent = 'Copied'
+  } catch {
+    manual.hidden = false
+    manual.value = value
+    manual.select()
+  }
+}
+el('saveBench').onclick = () => {
+  const link = document.createElement('a')
+  link.download = 'flight-benchmark-'+build+'.json'
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+
+function preview() {
+  Scene.resize()
+  const {state,countdown} = replay(-.6)
+  Scene.draw(state,1/60,true,countdown)
+  el('benchDimensions').textContent = build+' · '+innerWidth+' × '+innerHeight
+}
+
+try {
+  if (location.search) throw Error('Use the original file without query parameters')
+  Object.defineProperty(window,'localStorage',{value:{getItem:()=>null,setItem:()=>{}}})
+  window.addEventListener('error',e=>fail(e.error))
+  await import('viewer')
+  document.title = 'Space’s the Limit · Flight benchmark'
+  const {demonstration} = await import('attract')
+  replay = demonstration(Flight)
+  Scene.cinematics = true
+  preview()
+  document.querySelector('body > canvas').addEventListener('webglcontextlost',fail)
+  box.hidden = false
+  note.textContent = intro
+  run.onclick = () => request == null ? start() : stop('Run stopped. '+intro)
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden && request != null) stop('Window hidden. '+intro)
+  })
+  window.addEventListener('resize',()=>{
+    stop('Window resized. '+intro)
+    results.hidden = true
+    preview()
+  })
+} catch (error) { fail(error) }
+</script></body></html>

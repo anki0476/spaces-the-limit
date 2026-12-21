@@ -1,0 +1,65 @@
+.rewards{display:flex;gap:.62em;justify-content:center;flex-wrap:wrap;align-items:center}
+#app .rewards button{margin:.8em 0 0}
+#certificateOpen{
+  border:1px solid #88f2dd91;border-radius:2em;color:var(--ice);gap:.52em;
+  font:700 1em/1.3 var(--mono);background:#052231db;min-height:36px;height:auto;padding:.52em 1em
+}
+#certificateOpen svg,.printButtons svg{width:1.34em;flex:none;stroke-width:1.85}
+#certificateOpen:hover{background:#114859}
+#certificate{
+  color:#fff7e4;pointer-events:auto;max-width:96vw;max-height:96dvh;padding:0;
+  width:fit-content;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  border:1px solid #83bbdd63;border-radius:18px;background:linear-gradient(133deg,#102d48,#071326 72%);
+  box-shadow:0 20px 90px #01091399;text-shadow:none;font:500 16px/1.4 var(--mono)
+}
+#certificate::backdrop{background:#020d20c9;backdrop-filter:blur(7px)}
+.printLayout{display:flex;align-items:center;padding:clamp(14px,2.1vw,40px);gap:clamp(20px,3.3vw,56px)}
+.printStage{position:relative;width:min(42vw,66dvh,540px);flex:none;aspect-ratio:4/5;overflow:hidden;border-radius:9px;box-shadow:0 0 0 1px #b1dbff47,0 13px 40px #0004}
+#printCard{cursor:default;image-rendering:auto;touch-action:pan-y}
+#printView{position:absolute;left:6.48%;top:17.63%;width:21.85%;aspect-ratio:1;border-radius:50%;object-fit:cover;transform:scaleX(-1)}
+.printActions{width:min(36vw,400px);padding-right:1.2vw}
+#printClose{position:absolute;top:12px;right:12px;font:400 26px/1 var(--mono);height:40px;width:40px;border-radius:50%;background:#051328eb;border-color:#7999b69c;z-index:1}
+.printKicker{font-size:.74em;font-weight:750;text-transform:uppercase;color:var(--ice);letter-spacing:.2em}
+#certificateTitle{font:italic 950 clamp(32px,3.7vw,60px)/1.05 var(--mono);letter-spacing:-.055em;text-transform:uppercase;filter:none;margin:.23em 0 .4em}
+#certificateTitle em{color:var(--gold)}
+#certificate p{font:500 1em/1.45 var(--mono);color:#d7e8fc;margin:0 0 1.35em}
+#certificate .printPrivacy{font-size:.8em;color:#afc5de;margin:1.2em 0 0}
+.printButtons{display:flex;gap:10px;margin-top:10px}
+.printButtons button{flex:1;gap:.52em;background:#11283f;border-color:#7293ae9c;font:680 .95em/1.25 var(--mono);min-height:46px;height:auto;padding:10px 6px;touch-action:manipulation}
+#printCapture,#printDownload:enabled{background:var(--gold);color:#041529;border-color:transparent;flex:1.6}
+#printDownload:disabled{opacity:.55;cursor:default}
+#certificate #handoff{top:4vh}
+@media(max-width:900px){
+  #app .rewards{gap:.4em;font-size:.93em}
+  #app .rewards button{min-height:30px;padding:.48em .76em}
+  #certificate{font-size:14px}
+  .printActions{width:40vw}
+}
+@media(max-aspect-ratio:97/100){
+  .printLayout{flex-direction:column;gap:14px;padding-top:54px}
+  .printStage{width:min(80vw,42dvh,440px)}
+  #printClose{top:7px;right:12px}
+  .printKicker{display:block;position:absolute;top:21px;left:20px}
+  .printActions{width:min(82vw,440px);text-align:center;padding:0}
+  #certificateTitle{font-size:clamp(20px,5.5vw,30px);margin:0 0 .34em}
+  #certificate p{margin-bottom:10px}
+  #certificate .printPrivacy{margin:.75em auto 0}
+  #app .rewards button{font-size:.94em}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #app .rewards button{margin-top:.4em;font-size:.92em;padding:.32em .54em;min-height:26px}
+  .printActions{width:45vw}
+  .printKicker{display:none}
+  #certificateTitle{font-size:clamp(17px,3.3vw,27px);margin-top:1em}
+  #certificate p{font-size:13px;margin:8px 0}
+  #certificate .printPrivacy{font-size:11px}
+  .printButtons button{min-height:35px;padding:6px}
+  #printClose{width:30px;height:30px;top:6px;right:6px}
+}
+@media(max-width:370px){
+  .printStage{width:min(80vw,35dvh)}
+  .printLayout{gap:9px}
+  .printButtons button{min-height:40px;padding:7px 4px}
+  #app .rewards button{padding:.36em .52em}
+  #rankLink svg{display:none}
+}

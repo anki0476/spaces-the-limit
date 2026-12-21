@@ -1,0 +1,285 @@
+<header>
+  <h1 id="logo"></h1>
+  <time id="met" aria-label="Mission elapsed time">T+00:00:00</time>
+  <div class="tools">
+    <button type="button" id="openBoard" hidden aria-label="Leaderboard" title="Altitude Run leaderboard" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 5h14v8a7 7 0 0 1-14 0zM9 8H4v3q0 5 6 5m13-8h5v3q0 5-6 5M16 20v6m-5 1h10"/></svg><span>Leaderboard</span></button>
+    <button id="missions" title="Main menu (Esc)">Menu</button>
+    <button id="explore" title="Explore Pine Ridge in 3D" aria-label="Explore Pine Ridge in 3D">Explore</button>
+    <button id="dusk" title="Switch lighting (N)" aria-label="Night lighting" aria-pressed="false">&#9790;</button>
+    <button id="sound" title="Mute sound (M)" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="muted" d="m16 9 6 6m0-6-6 6"/></svg></button>
+    <button id="pause" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="bars" stroke-width="4" d="M8 5v14m8-14v14"/><path id="play" d="M7 4v16l12-8z"/></svg></button>
+    <button id="restart" title="Restart (R)" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
+  </div>
+</header>
+<main>
+  <canvas id="world" aria-label="Rocket launch and landing over a mountain launchpad"></canvas>
+  <div class="flight-status">
+    <span id="stage"></span>
+    <span id="camera" aria-hidden="true"></span>
+    <span id="flightPilot" hidden><i id="flightFlag"></i><b id="pilotTag" dir="auto"></b></span>
+    <span id="proFlight" hidden></span>
+  </div>
+  <div id="padLocation" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="9"/><path d="M14 0v8m0 12v8M0 14h8m12 0h8"/><circle cx="14" cy="14" r="2" fill="currentColor"/></svg>Pine Ridge <i></i> Pad 01</div>
+  <aside id="raceLive" hidden aria-label="Ghost challenger">
+    <div><span>Ghost</span><b id="racePilot" dir="auto"></b><strong id="raceHeight"></strong></div>
+    <div class="raceLines" aria-hidden="true"><i></i><i></i><em></em></div>
+    <div><span id="racePhase"></span><span id="raceAim"></span></div>
+  </aside>
+  <div class="deck">
+    <section class="readings" aria-label="Flight readings">
+      <div id="propulsion" role="img">
+        <svg viewBox="-40 -40 80 80" aria-hidden="true">
+          <circle r="32" fill="#04132666" stroke="#ffffff80"/>
+          <g id="bells"></g>
+          <path id="portJet" d="M-34 -6L-40 0L-34 6Z"/>
+          <path id="starboardJet" d="M34 -6L40 0L34 6Z"/>
+        </svg>
+        <div>Engines<output id="engineState"></output></div>
+      </div>
+      <div>
+        <span id="altLabel">Altitude</span>
+        <b id="alt">0.0</b> <small id="unit">m</small>
+      </div>
+      <div>
+        <span id="velLabel">Vert. speed</span>
+        <b id="vel">0.0</b> <small id="speedUnit">m/s</small>
+      </div>
+      <div id="drift">Drift 0.0 m/s</div>
+    </section>
+    <div class="command">
+      <section id="boothPad" aria-labelledby="boothTitle" hidden>
+        <div class="challengeLabel"><i></i><span id="boothLabel"></span></div>
+        <h2 id="boothTitle"><span></span> <em></em></h2>
+        <p id="boothBrief"></p>
+        <button class="boothTarget" id="dailyRecord" title="View leaderboard" aria-haspopup="dialog">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 5h14v8a7 7 0 0 1-14 0zM9 8H4v3q0 5 6 5m13-8h5v3q0 5-6 5M16 20v6m-5 1h10"/></svg>
+          <span id="targetLabel">Today’s target</span><strong id="boothTarget"></strong>
+          <svg class="targetArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <button id="ghostSwitch" hidden aria-pressed="true" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2Q8 6 8 11v6h8v-6q0-5-4-9ZM8 11l-4 5v4l4-3m8-6 4 5v4l-4-3M10 20v1m4-1v1"/><circle cx="12" cy="10" r="1.5"/></svg>
+          <span>Race ghost</span><b dir="auto"></b><small></small><i></i>
+        </button>
+        <div id="proTarget" hidden>Beat the Pro <b dir="auto"></b><strong></strong></div>
+        <div class="boothTarget" id="missionGoal" hidden>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/><ellipse cx="16" cy="16" rx="16" ry="4" transform="rotate(-32 16 16)"/></svg>
+          <span>Separation</span><strong>100 km</strong>
+        </div>
+        <div id="pilotFields">
+          <label class="pilotEntry" for="callsign"><span class="fieldLabel">Callsign</span><span class="pilotField">
+            <input id="callsign" type="text" maxlength="12" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="characters" enterkeyhint="done" dir="auto">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1zM14 6l4 4"/></svg>
+          </span></label>
+          <div><label id="pilotFlagLabel" class="fieldLabel" for="pilotCountry">Flag</label>
+            <button class="pilotField" id="pilotCountry" aria-labelledby="pilotFlagLabel pilotCountryName" aria-haspopup="dialog" aria-expanded="false">
+              <i id="pilotFlag" hidden></i><span id="pilotCountryName"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+      <div class="notice" role="status">
+        <div id="flightVerdict" hidden></div>
+        <h2 id="headline"></h2>
+        <p id="hint"></p>
+        <div class="descent" aria-hidden="true">
+          <span id="rate"></span>
+          <span class="scale"><i id="needle"></i></span>
+          <span id="limit">≤ 5 m/s</span>
+        </div>
+        <div id="results" hidden></div>
+        <div id="flightMetrics" hidden>
+          <div><span id="accuracyLabel"></span><b id="accuracy"></b><small id="offset"></small></div>
+          <div><span id="impactLabel"></span><b id="impact"></b><small id="speedLimit"></small></div>
+          <div><span>Fuel left</span><b id="fuelLeft"></b><small id="flightDuration"></small></div>
+        </div>
+        <button id="skillOpen" hidden aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 17v-6m5 6V5m5 12V9m5 8V3"/></svg>
+          Pilot skill report <span id="raceResult"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <div id="bestDelta" hidden></div>
+        <div id="rankGap" hidden></div>
+        <div id="proResult" hidden></div>
+        <div class="rewards">
+        <button id="rankLink" hidden aria-haspopup="dialog"><span id="rankRise" hidden></span><span id="rankInfo"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        <button id="certificateOpen" hidden aria-haspopup="dialog" aria-label="Flight certificate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 13H3V3h18v7M7 7h10M7 10h4"/><circle cx="17" cy="14" r="4"/><path d="M14 17v5l3-2 3 2v-5"/></svg>
+          Flight certificate
+        </button>
+        <button id="nextLevel" hidden></button>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="side" id="left" aria-label="Steer left (A or left arrow)"><svg viewBox="0 0 24 24"><path d="M4 12h16m-9-7-7 7 7 7"/></svg><span>A</span></button>
+        <button id="burn"><kbd>SPACE</kbd><strong id="action">Hold to launch</strong></button>
+        <button class="side" id="right" aria-label="Steer right (D or right arrow)"><span>D</span><svg viewBox="0 0 24 24"><path d="M20 12H4m9-7 7 7-7 7"/></svg></button>
+        <button id="nextPilot" hidden>Next pilot <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      </div>
+      <button id="otherMissions" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><ellipse cx="12" cy="12" rx="12" ry="3.2" transform="rotate(-32 12 12)"/></svg>
+        Other missions
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </button>
+    </div>
+    <section class="systems" aria-label="Fuel and guidance">
+      <div class="fuel"><span id="fuelLabel">Fuel</span> <b id="fuel">100%</b></div>
+      <div class="tank"><div id="bar"></div></div>
+      <div id="guide" hidden>
+        <div><span id="forecastLabel"></span><b id="gNow"></b><span id="reserveLabel">Landing reserve</span><span id="gGoal"></span></div>
+        <strong id="reserveRisk" hidden>Landing at risk</strong>
+        <div class="strip"><span></span><i></i></div>
+      </div>
+      <aside id="telemetry" hidden></aside>
+    </section>
+  </div>
+</main>
+<button id="attract" hidden aria-label="Start an Altitude Run challenge">
+  <span class="invite">
+    <span class="reelTag">Altitude run &nbsp; / &nbsp; Daily challenge</span>
+    <span class="reelTitle">How high can<br> you go <em>and still<br> make it home?</em></span>
+    <span class="reelRecord">
+      <span><span id="reelLabel"></span><b id="reelHeight"></b></span>
+      <span id="reelLeader" hidden><i id="reelFlag" hidden></i><b id="reelName" dir="auto"></b></span>
+    </span>
+  </span>
+  <span class="demoCaption"><span class="reelTag">Flight preview</span><b id="reelAction"></b></span>
+  <span class="reelStart"><kbd>Space</kbd> <span>Take the challenge</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></span>
+</button>
+<!-- standings -->
+<dialog id="skills" aria-labelledby="skillsTitle">
+  <div class="skillHeader">
+    <div><div id="skillMission"></div><h2 id="skillsTitle">Pilot skill report</h2></div>
+    <button type="button" id="skillsClose" aria-label="Close skill report" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  </div>
+  <section id="skillChart">
+    <div class="traceLegend"><b id="playerTrace"></b><b id="ghostTrace"></b></div>
+    <svg viewBox="0 0 520 90" preserveAspectRatio="none" role="img" aria-label="Altitude above the pad over flight time">
+      <path d="M0 2H520M0 30H520M0 59H520M0 88H520" stroke="#a8cfff2b"/>
+      <path id="ghostPath"/><path id="playerPath"/>
+      <circle id="playerCut" r="3.6"/><circle id="ghostCut" r="3.6"/>
+    </svg>
+    <div class="traceFoot"><span id="traceBurn"></span><span id="traceTime"></span></div>
+    <div id="raceSummary"></div>
+  </section>
+  <dl id="skillRows"></dl>
+  <div class="skillNote">For practice only. These metrics don’t change your rank.</div>
+</dialog>
+<dialog id="certificate" aria-labelledby="certificateTitle">
+  <div class="printLayout">
+    <div class="printStage">
+      <canvas id="printCard" width="1080" height="1350" role="img"></canvas>
+      <video id="printView" muted playsinline autoplay hidden aria-label="Selfie preview"></video>
+    </div>
+    <section class="printActions">
+      <button id="printClose" aria-label="Close certificate" autofocus>×</button>
+      <div class="printKicker">Mission complete</div>
+      <h2 id="certificateTitle">Flight <em>certificate</em></h2>
+      <p id="printNote" role="status"></p>
+      <div class="printButtons">
+        <button id="printCamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></svg><span>Add selfie</span></button>
+        <button id="printCapture" hidden>Take photo</button>
+        <button id="printCancel" hidden>Cancel</button>
+        <button id="printRemove" hidden>Remove photo</button>
+      </div>
+      <div class="printButtons">
+        <button id="printDownload" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download PNG</button>
+        <button id="printShare" hidden>Share</button>
+      </div>
+      <p class="printPrivacy">Photos stay off the leaderboard and clear on close. Downloads stay on this device.</p>
+    </section>
+  </div>
+</dialog>
+<div id="handoff" hidden>
+  <span>Next pilot in <b id="handoffSeconds"></b></span>
+  <button id="keepPilot" type="button">Stay</button>
+</div>
+<section id="rollout" aria-label="Rocket transport to the launch pad" hidden>
+  <div id="rolloutStep" role="status"></div>
+  <div class="rolloutCaption"><span id="rolloutMission"></span><b id="rolloutName" dir="auto"></b></div>
+  <button id="skipRollout" type="button" title="Skip to pad (Space)" aria-keyshortcuts="Space Enter Escape">
+    Skip to pad <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5v14l10-7zm10 0v14l10-7z"/></svg>
+  </button>
+  <div id="rolloutBar" aria-hidden="true"></div>
+</section>
+<section id="hangar" aria-label="Space's the Limit menu" hidden>
+  <div id="titlePage" hidden>
+
+  <div class="titleNav">
+    <div id="titleBrand">
+      <svg class="signature" viewBox="0 0 410 166" role="img" aria-label="Space's the Limit">
+        <title>Space's the Limit</title>
+        <g transform="translate(21 18) skewX(-11)" fill="#fff7e4" fill-rule="evenodd">
+          <path d="M11 0H57V16H20L17 19V24L20 27H47L58 38V59L47 70H0V54H38L41 51V46L38 43H11L0 32V11Z"/>
+          <path transform="translate(65)" d="M0 0H45L56 11V36L45 47H18V70H0ZM18 16V31H36L39 28V19L36 16Z"/>
+          <path transform="translate(119)" d="M0 70L21 0H45L66 70H47L44 57H22L19 70ZM26 42H40L33 16Z"/>
+          <path transform="translate(190)" d="M12 0H54V16H22L18 20V50L22 54H54V70H12L0 58V12Z"/>
+          <path transform="translate(250)" d="M0 0H52V16H18V27H48V43H18V54H52V70H0Z"/>
+          <path transform="translate(323)" d="M11 0H57V16H20L17 19V24L20 27H47L58 38V59L47 70H0V54H38L41 51V46L38 43H11L0 32V11Z"/>
+          <g transform="translate(9 80) scale(.866 .84)" fill="#ffb35f">
+            <path d="M0 0H53V16H35V70H18V16H0Z"/>
+            <path transform="translate(59)" d="M0 0H18V27H40V0H58V70H40V43H18V70H0Z"/>
+            <path transform="translate(122)" d="M0 0H52V16H18V27H48V43H18V54H52V70H0Z"/>
+            <path transform="translate(200)" d="M0 0H18V54H50V70H0Z"/>
+            <path d="M255 0H273V70H255ZM361 0H379V70H361Z"/>
+            <path transform="translate(280)" d="M0 0H20L37 32L54 0H74V70H56V30L43 55H31L18 30V70H0Z"/>
+            <path transform="translate(384)" d="M0 0H56V16H37V70H19V16H0Z"/>
+          </g>
+        </g>
+        <path fill="#ffb35f" d="M294 82Q319 52 327 20L341 24Q333 50 294 82"/>
+        <path fill="#fff7e4" d="M338 1Q340 15 353 17Q340 19 338 33Q336 19 323 17Q336 15 338 1Z"/>
+      </svg>
+    </div>
+    <div class="mainLinks" role="group" aria-label="Main menu">
+      <button id="startGame" class="current">Play</button>
+      <button id="missionsHome" hidden>Missions</button>
+      <button id="logHome">Flight log</button>
+      <button id="garageHome">Rocket hangar</button>
+      <button id="manualHome">How to play</button>
+      <button id="settingsHome">Settings</button>
+    </div>
+  </div>
+  <div class="location"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="9"/><path d="M14 0v8m0 12v8M0 14h8m12 0h8"/><circle cx="14" cy="14" r="2" fill="currentColor"/></svg>Pine Ridge <i></i> Launch complex 01</div>
+  <div class="quick"><button id="titleSound" aria-label="Toggle audio"></button><button id="expand" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button></div>
+  <div class="navigate"><kbd>↑</kbd><kbd>↓</kbd> Navigate &nbsp; <kbd>Enter</kbd> Select</div>
+</div>
+<div id="subPage" hidden>
+ <div class="dialogContent">
+  <button id="backHome" class="back">← &nbsp; Main menu</button>
+  <div id="manualPage" hidden>
+    <h2>How to play</h2>
+    <dl>
+      <dt>01 &nbsp; Altitude Run</dt><dd>Hold Space through the three-second countdown and keep holding to climb. The gauge predicts your peak if you release now. Spend amber fuel to climb and keep cyan for landing. Only safe returns score.</dd>
+      <dt>02 &nbsp; Reach space</dt><dd>On delivery flights, hold thrust. Use A and D or the arrows to keep the tilt indicator in the moving cyan band. At 100 km the payload separates.</dd>
+      <dt>03 &nbsp; Land</dt><dd>Steer over the pad. At the cyan band, tap Space about twice a second. Each press fires once. Release between taps. Countersteer to stop drift.</dd>
+      <dt>04 &nbsp; Fly the payload</dt><dd>Hold to build speed. Steer through each ring. Release after the last gate, then hold the brake until you reach capture speed. Land at the base or dock at ≤ 0.55 m/s.</dd>
+    </dl>
+    <button id="manualPlay" class="primary">Select mission &nbsp; →</button>
+  </div>
+  <div id="logPage" hidden>
+    <h2>Flight log</h2>
+    <div id="missionsFlown"></div><div class="eyebrow">Highest safe returns</div>
+    <div id="bestFlights"></div>
+    <p>Stored on this device</p>
+  </div>
+  <div id="settingsPage" hidden>
+    <h2>Settings</h2>
+    <div class="pref">Flight audio <button id="audioPref" aria-label="Flight audio"></button></div>
+    <div class="pref">Mission Control <button id="radioPref" aria-label="Mission Control voice and applause"></button></div>
+    <div class="pref">Rollout &amp; flight cameras <button id="camPref"></button></div>
+    <div class="pref">Launch site lighting <button id="lightingPref"></button></div>
+    <div class="pref">Fullscreen <button id="screenPref"></button></div>
+    <p id="preferencesNote">Flight audio mutes all sound. Turn off Mission Control to keep just the flight effects.</p>
+  </div>
+ </div>
+</div>
+  <!-- hangar -->
+  <div class="dispatch" id="routePage">
+    <div class="wordmark"><button class="back" id="exitRoutes">← &nbsp; Main menu</button> <button id="garageOpen"><svg viewBox="0 0 24 24"><path d="M8 15c-1-7 1-10 4-13 3 3 5 6 4 13Zm0-6-4 5v4l4-3m8-6 4 5v4l-4-3M10 18v2m2-2v4m2-4v2"/><circle cx="12" cy="9" r="1.3"/></svg>Rocket hangar <span id="equipped"></span></button><span id="progress"></span><button id="resume" hidden>Resume flight</button>
+    </div>
+    <div class="flightdeck"><div class="eyebrow">Pine Ridge &nbsp; / &nbsp; Flight program</div>
+    <h2>Choose your mission</h2></div>
+    <div id="routes"></div>
+    <footer><span id="standing"></span><span>Choose a flight <b>1</b> <b>2</b> <b>3</b> <b>4</b></span></footer>
+  </div>
+</section>
