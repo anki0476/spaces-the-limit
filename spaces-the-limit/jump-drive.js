@@ -1,6 +1,12 @@
 // The interstellar drive has its own capacitors. Only the race clock runs
 // here. Rescue fuel, the local deadline and the escape jets are untouched.
-const PAIR=.35, PURPLE=2.6, RECHARGE=.85
+const PURPLE=2.6, RECHARGE=.85
+export const DOUBLE_TAP=.35
+// Subtracting two browser timestamps in seconds can turn 350 ms into
+// 350.0000000000001 ms. Allow only the precision loss of the two timestamps.
+export function isDoubleTap(first,now){
+  return now>=first&&now-first<=DOUBLE_TAP+2*Number.EPSILON*Math.max(1,now)
+}
 export const LOW=.18,HIGH=.32
 export const inBand=h=>h.driveMeter>=LOW&&h.driveMeter<=HIGH
 export function newDrive(){
@@ -23,7 +29,7 @@ function miss(h,why){
 // cannot collapse into one. The shift is judged on the second press.
 export function drivePress(h,now){
   if(h.arrived||h.stage!=='ready'||!['idle','purple'].includes(h.drivePhase))return
-  if(!h.driveTapped||now-h.driveTapTime>PAIR){
+  if(!h.driveTapped||!isDoubleTap(h.driveTapTime,now)){
     h.driveTapTime=now
     h.driveTapped=true
     return

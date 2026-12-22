@@ -1,4 +1,6 @@
 # Local planning, recovery copies and previous game versions
+/.codex-remote-attachments/
+/event-horizon/
 /SPACES-THE-LIMIT-BOOTH-PLAN.md
 /local-backups/
 /retroburn/

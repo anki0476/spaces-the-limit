@@ -58,6 +58,7 @@ button:hover,button:focus-visible{background:#ffffff26}button[aria-pressed=true]
 </nav>
 <!-- game -->
 <!-- broadcast -->
+<!-- operator -->
 <script type="module">
 const failed=err=>{
   const s=document.querySelector('#status')
@@ -65,5 +66,6 @@ const failed=err=>{
   s.hidden=false
 }
 window.addEventListener('error',e=>failed(e.error??e.message))
-import(new URLSearchParams(location.search).has('spectator')?'spectator':'viewer').catch(failed)
+const params=new URLSearchParams(location.search)
+import(params.has('operator')?'operator':params.has('spectator')?'spectator':'viewer').catch(failed)
 </script></body></html>

@@ -51,6 +51,43 @@ async function run(browser){
     }
     assert.deepEqual(errors.map(m=>m.slice(0,350)),[])
   }
+  // Simulate two queued inputs with unequal delivery delays. No real sleeps.
+  await open('?mission=5&practice')
+  const delayed=await page.evaluate(()=>{
+    function tap(stamp,delivered){
+      Object.defineProperty(performance,'now',{configurable:true,value:()=>delivered})
+      const event=new KeyboardEvent('keydown',{code:'Space'})
+      Object.defineProperty(event,'timeStamp',{value:stamp})
+      window.dispatchEvent(event)
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:'Space'}))
+    }
+    try{
+      const h=flight.horizon
+      tap(1000,1100)
+      tap(1351,1352) // 351 ms apart but handlers ran only 252 ms apart
+      const slow=h.drivePhase
+      tap(1701,1801) // 350 ms apart but handlers ran 449 ms apart
+      return [slow,h.drivePhase]
+    }finally{delete performance.now}
+  })
+  assert.deepEqual(delayed,['idle','purple'],'judge queued inputs by their event timestamps')
+  const retries=[]
+  for(const cameras of [true,false]){
+    await open('?mission=5&practice&flyby')
+    retries.push(await page.evaluate(enabled=>{
+      Scene.cinematics=enabled
+      fly('approach',.1)
+      fly('lost',.5,true)
+      const elapsed=flight.time,previous=flight.retries
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:'Space'}))
+      return [flight.retries-previous,flight.time,elapsed,flight.horizon.stage]
+    },cameras))
+  }
+  assert.deepEqual(retries[0],retries[1],'camera settings must not change the earliest retry')
+  assert.equal(retries[0][0],1)
+  assert.equal(retries[0][1],retries[0][2])
+  assert.ok(retries[0][1]>0)
   await open('?mission=5&practice&landing')
   assert.equal(await page.evaluate(()=>flight.horizon.stage),'entry')
   await page.evaluate(()=>fly('deck'))
@@ -121,6 +158,12 @@ async function run(browser){
   const space=async()=>{await page.keyboard.press('Space');await ticks(1)}
   const double=async tap=>{await tap();await ticks(15);await tap()}
   const drive=()=>page.evaluate(()=>[flight.horizon.stage,flight.horizon.drivePhase])
+  // This direct practice URL bypasses the launch that normally unlocks
+  // audio. Exercise touch pause and resume before timing two real taps.
+  await page.locator('#pause').tap()
+  assert.equal(await page.evaluate(()=>paused),true)
+  await page.locator('#pause').tap()
+  assert.equal(await page.evaluate(()=>paused),false)
   await double(touch)
   assert.deepEqual(await drive(),['ready','purple'])
   await ticks(72)

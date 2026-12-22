@@ -221,7 +221,7 @@ function padSteam(parent,world){
       lastBurn=t
     }else if(crash||touchdown!=null||seconds==null&&(y<=0||power>0))liftoff=-Infinity
     const age=t-liftoff
-    uniforms.launch.value=age<5.46&&t-lastBurn<1.12
+    uniforms.launch.value=age>=0&&age<5.46&&t>=lastBurn&&t-lastBurn<1.12
     if(uniforms.launch.value){
       uniforms.daylight.value=smooth(sun?.intensity??3.27,.84,3.27)
       launchBank(age,lastBurn-liftoff)

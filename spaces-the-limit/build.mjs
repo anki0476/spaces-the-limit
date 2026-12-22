@@ -38,13 +38,14 @@ function soundBank(name){
   }
 }
 const radioBank={...soundBank('radio'),applause:soundBank('applause')}
-const gameStyles=['style','hangar','booth','certificate','flight-display','race','horizon','horizon-menu'].map(id=>readNormalizedText(id+'.css')).join('\n')
+const gameStyles=['style','hangar','booth','certificate','flight-display','race','horizon','horizon-menu','replay'].map(id=>readNormalizedText(id+'.css')).join('\n')
 const page=readNormalizedText('shell.html').replace('<!-- modules -->',()=>'<script type="importmap">'+JSON.stringify({imports})+'</script>')
   .replace('<!-- game -->',()=>{
     return '<script type="text/plain" id="flag-license">'+readNormalizedText('assets/flags.LICENSE.txt')+'</script><script>window.flagBank='+JSON.stringify(flagBank)+';window.artwork='+JSON.stringify(textures)+';window.radioBank='+JSON.stringify(radioBank)+'</script><template id="gamePage"><style>'+gameStyles+'</style><div id="app">'+readNormalizedText('hud.html').replace('<!-- hangar -->',()=>readNormalizedText('hangar.html'))+'</div></template>\n<script type="text/plain" id="flight-code">'+readNormalizedText('physics.js')+'\n'+readNormalizedText('radio.js')+'\n'+readNormalizedText('music.js')+'\n'+readNormalizedText('game.js')+'</script>'
   })
   .replace('<!-- standings -->',()=>'<style id="boardStyle">'+readNormalizedText('leaderboard.css')+'</style>'+readNormalizedText('leaderboard.html'))
   .replace('<!-- broadcast -->',()=>'<template id="spectatorPage"><style>'+readNormalizedText('spectator.css')+'</style>'+readNormalizedText('spectator.html')+'</template>')
+  .replace('<!-- operator -->',()=>'<template id="operatorPage"><style>'+readNormalizedText('operator.css')+'</style>'+readNormalizedText('operator.html')+'</template>')
 writeFileSync(output+'.part',signature+'\n'+page)
 renameSync(output+'.part',output)
 console.log('Built',output)

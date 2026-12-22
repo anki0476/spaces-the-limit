@@ -66,4 +66,22 @@ How could the spectator screen say **Booth live** and still miss a winning fligh
 
 Codex reproduced the failure by blocking storage in the spectator tab alone. The booth saved the score, but the viewer discarded the live copy because it assumed it could read the saved score. [Junie traced that decision](docs/showcase/junie-standings.jpg) and suggested a check to keep yesterday’s scores off today’s board. Codex implemented the fix. In two offline Chrome tabs, the spectator recovered two pilots after a reload and added a third at touchdown. [All 92 tests passed in WebStorm](docs/showcase/junie-regression.jpg).
 
+### Does the last visitor get the same 350 milliseconds?
+
+In Event Horizon, the fifth mission, a double tap ignites the jump drive. A second pair timed inside the purple band shifts it to red. The same gesture powers an escape boost after rescuing Mira.
+
+All 130 checks were green when Codex found that two taps at 1,000 and 1,350 milliseconds failed while the same gesture at 0 and 350 succeeded. Converting the timestamps to seconds and subtracting gave 0.3500000000000001. The game rejected the second tap.
+
+Codex added [three failing tests](test/jump-drive.test.js) and tried rounding the interval to microseconds. I asked [Junie in WebStorm](docs/jetbrains-workflow.md) to review the fix. It pointed out that rounding could still admit a late tap. It also asked what happens when the browser is busy drawing a frame.
+
+In a [Chrome test](test/horizon-browser.cjs), two presses 351 ms apart reached the game handlers just 252 ms apart. The rocket boosted. That gave me a second problem to solve even though the unit tests were green.
+
+Keyboard and touch now use the timestamps recorded by the browser. Both boosts allow for floating-point error when comparing those timestamps. All 108 timing combinations passed across three stages and simulated uptimes up to 24 hours. A [five-mission rehearsal](test/five-missions.cjs) then put a different pilot on each podium and checked the winning mark on the spectator screen in the same offline session.
+
+### When a camera setting costs a pilot time
+
+Junie’s [five-mission review in WebStorm](docs/showcase/audit-findings.jpg) raised a question I had missed. If two pilots lose Mira at the same instant, can they retry at the same instant? Codex replayed the loss and pressed Space half a second later. With cinematics off, the pilot had restarted. With them on, the pilot was still locked out while the race clock kept ticking.
+
+I kept the camera shot and made it interruptible after the same 0.45 seconds for everyone. The review also caught a landing that could be judged after the rocket had already touched down. The [before and after runs](docs/jetbrains-workflow.md#five-missions--reviewing-close-calls) show the suite growing from 133 to 141 passing tests.
+
 These are automated flights. My next check is to watch first-time players try the same launch without coaching. I want to see when they decide to release the button, and whether they can tell me why.

@@ -1,0 +1,87 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {counter,measures,exportCsv,validTurn,readTurns,trial,prefix}=require('../operations.js')
+const {adaptive,pixelRatio}=require('../graphics.js')
+
+test('two launches by one visitor and a checkpoint retry by the next count separately',()=>{
+  const turns=new Map()
+  let now=1000
+  const log=counter(turn=>turns.set(turn.start,structuredClone(turn)),()=>now)
+  log.touch()
+  log.end()
+  assert.equal(turns.size,0,'no flight during attract mode or setup')
+  log.touch()
+  now+=7200
+  log.begin(1)
+  log.stage({phase:'done',success:false,h:0,body:'earth',time:21})
+  now+=24000
+  log.begin(1)
+  log.stage({phase:'done',success:true,time:26})
+  log.watch()
+  log.watch()
+  now+=30000
+  log.end()
+  now+=5000
+  log.begin(5)
+  log.stage({phase:'recovered',time:35})
+  log.stage({phase:'done',success:false,recovered:true,time:86})
+  log.retry()
+  log.stage({phase:'done',success:true,recovered:true,time:107})
+  const list=[...turns.values()],m=measures(list)
+  assert.ok(list.every(validTurn))
+  assert.equal(m.sessions,2)
+  assert.equal(m.flights,3)
+  assert.equal(m.watched,1)
+  assert.equal(m.repeat,1)
+  assert.equal(m.safe,2)
+  assert.equal(m.returns,3)
+  assert.equal(m.ended,1)
+  assert.equal(m.average,61.2)
+  assert.equal(m.favorite,'Altitude Run')
+  assert.equal(m.hours[m.peak],3)
+  assert.deepEqual(trial(list[0]),{launch:7.2,duration:61.2,safe:2})
+  assert.match(exportCsv(list),/Event Horizon,complete,Yes,1,107.00,No/)
+})
+test('aborted flights, empty reports, malformed records and expired days',()=>{
+  assert.equal(measures([]).peak,null)
+  let turn
+  const log=counter(t=>turn=t)
+  log.begin(2)
+  log.abandon()
+  log.end()
+  assert.equal(turn.flights[0].outcome,'abandoned')
+  assert.equal(measures([turn]).returns,0)
+  const yesterday=structuredClone(turn)
+  yesterday.flights[0].at=0
+  const records=['bad',JSON.stringify(yesterday),JSON.stringify(turn)]
+  const map=readTurns({length:3,key:i=>prefix+i,getItem:k=>records[k.slice(-1)]})
+  assert.deepEqual([...map.values()],[turn])
+})
+test('adaptive graphics ignore one hitch, reduce on sustained load and recover gradually',()=>{
+  const changes=[],g=adaptive('Auto',level=>changes.push(level))
+  let t=0
+  function frames(count,ms,active=true){
+    for(let i=0;i<count;i++)g.frame(t+=ms,active)
+  }
+  frames(100,16)
+  frames(1,540)
+  frames(100,16)
+  frames(100,50,false)
+  assert.deepEqual(changes,[])
+  frames(125,40)
+  assert.deepEqual(changes,['Medium','Low'])
+  frames(400,16)
+  assert.equal(g.level,'Low')
+  frames(1300,16)
+  assert.deepEqual(changes,['Medium','Low','Medium','High'])
+  g.choose('Ultra')
+  frames(400,65)
+  assert.equal(g.level,'Ultra')
+  g.choose('invalid')
+  assert.equal(g.choice,'Auto')
+})
+test('graphic presets cap the 3D buffer on both small displays and high-DPI monitors',()=>{
+  const scales=['Low','Medium','High','Ultra'].map(level=>pixelRatio(level,1280,720,1))
+  assert.ok(scales.every((r,i)=>i===0||r>scales[i-1]))
+  assert.ok(3840*2160*pixelRatio('Ultra',3840,2160,3)**2<=3000001)
+})

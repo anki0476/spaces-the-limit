@@ -213,7 +213,11 @@ footer b{padding:2px 7px;border:1px solid #7195b2a8;border-radius:6px;margin-lef
 #title-muted,.muted #title-waves{display:none}
 .muted #title-muted{display:block}
 #subPage{display:flex;margin:auto;width:min(560px,89vw);padding:5vh 0;touch-action:pan-y}
-#settingsPage .pref{padding:clamp(6px,1.4vh,16px) 0;min-height:45px}
+#settingsPage .pref{padding:clamp(5px,.95vh,14px) 0;min-height:45px}
+#graphicsInfo{display:block;font-size:12px;font-weight:500;margin-top:4px;color:#b2c8df}
+#graphicsPref{margin-left:auto;min-width:100px;height:36px;padding:0 8px;border-radius:10px;background:#122c3d;color:#95ecde;border:1px solid #77d7c264;font:650 14px system-ui;cursor:pointer}
+#settingsPage button:disabled{opacity:.74;cursor:default}
+.lessMotion #app *,.lessMotion #app *::before,.lessMotion #app *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 .pref.volume{font:inherit;font-weight:600;text-transform:none;letter-spacing:normal;margin:0;gap:8px}
 .volume input{width:min(42%,220px);min-width:64px;height:32px;margin:0 0 0 auto;accent-color:#95ecde;cursor:pointer;touch-action:none;pointer-events:auto}
 .volume input:focus-visible{outline:2px solid #ffc47a;outline-offset:3px;border-radius:5px}

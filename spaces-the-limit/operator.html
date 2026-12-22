@@ -1,0 +1,49 @@
+<div class="ops">
+  <header>
+    <div id="opBrand" aria-label="Space’s the Limit"></div>
+    <div class="badge">Pine Ridge &nbsp; / &nbsp; Operations</div>
+    <div class="line"><span id="opGraphics"></span><strong id="opStatus" role="status">Waiting for booth</strong></div>
+  </header>
+  <main>
+    <div class="line heading">
+      <h1>Operator <em>dashboard</em></h1>
+      <div class="line actions">
+        <select id="opDay" aria-label="Report date"></select>
+        <button id="opExport" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6"/></svg>Export CSV</button>
+      </div>
+    </div>
+    <p id="opNotice" hidden>Local storage unavailable. Keep this page and the booth open and export before closing.</p>
+    <div class="totals">
+      <div><span>Flights</span><b id="opFlights"></b><small id="opComplete"></small></div>
+      <div><span>Pilot sessions</span><b id="opSessions"></b><small id="opRepeat"></small></div>
+      <div><span>Safe landings</span><b id="opSafe"></b><small id="opReturns"></small></div>
+      <div><span>Replay rate</span><b id="opReplay"></b><small id="opViews"></small></div>
+      <div><span>Avg. session</span><b id="opAverage"></b><small id="opClosed"></small></div>
+    </div>
+    <div class="panels">
+      <section>
+        <h2>Flights by hour</h2><p id="opPeak"></p>
+        <div id="opHours" role="img"></div>
+        <div class="line scale" aria-hidden="true"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span><span>24</span></div>
+      </section>
+      <section>
+        <h2>Mission mix</h2><p id="opPopular"></p>
+        <div id="opMissions"></div>
+      </section>
+    </div>
+    <section class="sessions">
+      <div class="line"><h2>Session log</h2><span>Most recent first</span></div>
+      <div id="opEmpty">No launches recorded. Fly a mission in the booth to start collecting data.</div>
+      <div id="opLog" hidden><table>
+        <thead><tr><th>Session</th><th>First ignition</th><th>First mission</th><th>Time to launch</th><th>First safe return</th><th>Flights</th><th>Turn length</th></tr></thead>
+        <tbody id="opRows"></tbody>
+      </table></div>
+    </section>
+    <details><summary>How these figures are measured</summary>
+      <p>One session runs from the first booth input to handoff or exit and counts once the pilot launches. Time to launch includes setup and countdown. Average duration uses closed sessions. A checkpoint retry stays in the same flight.</p>
+      <p>Safe landing rate counts Earth touchdowns, including recovered boosters. Replay rate is the share of sessions that launch again. Replay views count completed flights reviewed by their pilots. Spectator highlights and leaderboard playback are excluded.</p>
+      <p>Flights are grouped by the local date of the session’s first ignition. Anonymous records stay in this browser for up to seven calendar days. Export each day you want to keep.</p>
+    </details>
+  </main>
+  <footer class="line"><span>Offline &nbsp; / &nbsp; Local time</span><div class="line"><a href="?booth&amp;host" target="_blank" rel="noopener">Host booth ↗</a><a href="?spectator" target="_blank" rel="noopener">Spectator ↗</a></div></footer>
+</div>

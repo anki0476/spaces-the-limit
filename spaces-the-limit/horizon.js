@@ -233,7 +233,7 @@ export function makeHorizon(camera,render,ctx){
   const scene=new T.Scene()
   const home=new T.Group(),far=new T.Group()
   scene.add(home,far)
-  function draw(h,dt,motion){
+  function prepare(){
     if(!ship){
       sky=singularity(far)
       firmament(home)(0,0)
@@ -241,11 +241,15 @@ export function makeHorizon(camera,render,ctx){
       transit=jumpEffect(scene)
       ship=makeHorizonShip(scene,camera)
     }
+    return scene
+  }
+  function draw(h,dt,motion,replayView){
+    prepare()
     if(flight!==h){age=0;flight=h}
     age+=dt
     const exit=exitView(h.jumpAge)
     camera.far=3800/exit.near
-    const {focus,local,trail,breakup}=ship(h,dt,exit,motion)
+    const {focus,local,trail,breakup,body,ground}=ship(h,dt,exit,motion)
     transit(h,camera)
     // Change skies inside the opaque tunnel. The target remains invisible
     // until the aperture opens at the far end, long after Earth has set.
@@ -285,12 +289,28 @@ export function makeHorizon(camera,render,ctx){
     const dy=amp*(.54*Math.sin(29.2*t)+.28*Math.sin(38.1*t)+.18*Math.sin(76.7*t))
     sky(age,aspect,x+dx/aspect,y-dy,radius+fall**3*1.75,d,fall)
     if(amp)camera.setViewOffset(aspect,1,-dx,dy,aspect,1)
-    try{render(scene,focus,0,1)}finally{if(amp)camera.clearViewOffset()}
+    let range=focus
+    if(replayView&&replayView!=='cinematic'&&h.stage!=='jump'){
+      const surface=local>.98
+      const rig=surface?ground:body.parent
+      const target=body.localToWorld(new T.Vector3(0,surface?1:0,0))
+      const offset=replayView==='onboard'?new T.Vector3(1.65,1.75,1.6):new T.Vector3(5.4,1.65,6.7)
+      const k=body.getWorldScale(new T.Vector3()).x
+      if(surface&&replayView==='ground')camera.position.copy(rig.localToWorld(offset))
+      else camera.position.copy(target).add(offset.multiplyScalar(k).applyQuaternion(rig.getWorldQuaternion(new T.Quaternion())))
+      camera.up.set(0,1,0)
+      camera.lookAt(target)
+      range=camera.position.distanceTo(target)
+      camera.fov=T.MathUtils.radToDeg(2*Math.atan(3.3*k/range))
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+    }
+    try{render(scene,range,0,1)}finally{if(amp)camera.clearViewOffset()}
     overlay(ctx,h)
   }
   function badge(cover){
     cover.classList.add('horizonIcon')
     cover.innerHTML='<i></i>'
   }
-  return {draw,hud:instruments,badge,create:createFlight,step:navigate,escapePress,drivePress}
+  return {draw,prepare,hud:instruments,badge,create:createFlight,step:navigate,escapePress,drivePress}
 }

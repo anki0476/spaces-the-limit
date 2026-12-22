@@ -166,7 +166,15 @@ if(typeof module!=='undefined')module.exports={createDirector}
 function createRadioMixer(ac,bus,fx,noise,bank,score,crowd=bus){
   let current=null,room=null,applause=null
   function decode(audio){
-    const bytes=Uint8Array.from(atob(audio),c=>c.charCodeAt(0))
+    // Audio unlock runs inside the first input handler. Avoid building
+    // an intermediate array of individual characters for the entire bank.
+    let bytes
+    if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(audio)
+    else{
+      const raw=atob(audio)
+      bytes=new Uint8Array(raw.length)
+      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+    }
     return ac.decodeAudioData(bytes.buffer).catch(()=>null)
   }
   const decoded=decode(bank.audio)

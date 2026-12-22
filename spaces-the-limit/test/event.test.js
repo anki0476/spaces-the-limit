@@ -41,6 +41,19 @@ test('spectator messages drop provisional leads on a crash, pause or mission swi
   assert.equal(commentary({...run,stage:'done',success:false,result:'Off target'},board),'No score · Off target')
   assert.equal(commentary({...run,mission:4},board),'Coasting')
 })
+test('a better touchdown can win rank one without beating the pinned altitude',()=>{
+  const board=createStandings({store:null})
+  const pilot={id:'pro',name:'ORBIT',country:'IN'}
+  const s={mission:1,phase:'done',success:true,score:100000,x:1,vy:-2,fuel:5,cap:124,time:32}
+  assert.ok(board.finish(s,pilot,'01','target'))
+  assert.ok(board.setPro('target'))
+  const next={...pilot,id:'next'}
+  assert.ok(board.finish({...s,x:.5},next,'04','visitor'))
+  const snapshot=board.read()
+  assert.equal(snapshot.rows[0].pilotId,next.id)
+  const frame={mission:1,stage:'done',success:true,peak:s.score,pilot:next,challenge:snapshot.pro}
+  assert.equal(commentary(frame,snapshot),'Pro matched · Rank #1')
+})
 test('a spectator reads yesterday’s data as empty without editing any saved results',()=>{
   const store={getItem:()=>JSON.stringify({day:'yesterday',rows:[]}),removeItem:assert.fail,setItem:assert.fail}
   const board=createStandings({store,readOnly:true})

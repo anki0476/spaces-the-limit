@@ -7,6 +7,27 @@ const {smoothstep:ease,lerp}=T.MathUtils
 const up=new T.Vector3(0,1,0)
 const V=(...args)=>new T.Vector3(...args)
 
+// The handoff uses the pad fog and both lighting rigs at once. Compile
+// only the visible meshes, borrowing their geometry and materials without
+// moving anything in the live scenes or advancing the scripted camera.
+export function handoffPreview(world,space,shadow){
+  const preview=new T.Scene()
+  preview.fog=world.fog
+  for(const root of [world,space.scene]){
+    root.traverseVisible(item=>{
+      // The entry shield and surface lights are off during the handoff.
+      if(item.isLight){
+        if(root===space.scene&&!space.lights.includes(item))return
+        const lamp=item.clone(false)
+        if(item===space.lights[0])lamp.castShadow=shadow
+        preview.add(lamp)
+      }else if(item.isMesh||item.isPoints||item.isLine||item.isSprite)
+        preview.add(item.clone(false))
+    })
+  }
+  return preview
+}
+
 // Place the live launch complex on a tangent to the transfer globe. The
 // booster, weather, station, payload and route get one shared depth buffer.
 // All distances below are orbital units after leaving the pad camera.

@@ -63,8 +63,8 @@ export function demonstration(sim){
 
 export function attractMode(ship,renderer,scores,format,badge){
   const $=id=>document.getElementById(id)
-  const app=$('app'),overlay=$('attract'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  const still=()=>reduced.matches||!Scene.cinematics
+  const app=$('app'),overlay=$('attract')
+  const still=()=>Scene.graphics.reduced||!Scene.cinematics
   let idleSince=null,started=null,lastDraw=0,checkAt=0,reel,original,board,shown
   function fit(design){
     ship.fit(design)

@@ -2,6 +2,7 @@ import {countries,flagImage,models} from 'airframes'
 import {badge} from 'flag-picker'
 import {podiumRenderer} from 'podium'
 import {keyFor,missionNames,clockTime,percent} from 'standings'
+import {winner} from 'flight-tape'
 
 const $=id=>document.getElementById(id)
 const modelName=row=>models.find(m=>m.id===row.model).name
@@ -125,6 +126,15 @@ export function createLeaderboard(getScores,currentId,activeMission){
     if(board===snapshot)return
     board=snapshot
     rows=board.rows.map((r,i,a)=>({...r,shared:r.rank===a[i-1]?.rank||r.rank===a[i+1]?.rank}))
+    const watch=$('lbWatch'),replay=$('lbReplay')
+    watch.hidden=replay.hidden=true
+    watch.onclick=replay.onclick=null
+    winner(mission,rows[0]?.flightId).then(tape=>{
+      if(!tape||board!==snapshot)return
+      watch.onclick=replay.onclick=()=>window.Scene.replay.open(tape)
+      watch.hidden=false
+      replay.hidden=selected?.flightId!==tape.flightId
+    })
     const mine=rows.find(r=>r.pilotId===currentId())
     $('lbDay').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
     $('lbCount').textContent=rows.length+(rows.length===1?' pilot':' pilots')
@@ -159,6 +169,7 @@ export function createLeaderboard(getScores,currentId,activeMission){
   function detail(row,refreshing=false){
     if(!selected)returnScroll=scroll.scrollTop
     selected=row
+    $('lbReplay').hidden=$('lbWatch').hidden||row!==rows[0]
     if(!refreshing)zoom=false
     const idx=rows.indexOf(row)
     dialog.classList.add('showPilot')

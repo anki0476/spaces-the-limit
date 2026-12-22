@@ -1,6 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {newDrive,drivePress,spool}=require('../jump-drive.js')
+const {createHorizon,escapePress}=require('../horizon-physics.js')
 const dt=1/120
 const make=()=>({...newDrive(),stage:'ready',arrived:false,fuel:100,time:0,nitroUsed:false})
 function ticks(h,n){
@@ -16,6 +17,32 @@ function shift(h,n){
   drivePress(h,.15+(n-16)*dt)
   ticks(h,16)
   drivePress(h,.15+n*dt)
+}
+
+// The browser delivers milliseconds, converted to seconds in game.press.
+// Exercise a full shift as well as both endpoints of a long booth day.
+for(const stage of ['idle','purple','escape']){
+  test(stage+' accepts exactly 350 ms at every booth uptime and rejects later taps',()=>{
+    for(const start of [0,1000,1234.5,60000,600000,3600000,7200000,28800000,86400000]){
+      for(const gap of [349.999,350,350.0001,350.001]){
+        const h=make()
+        let press=drivePress
+        if(stage==='purple'){
+          ignite(h)
+          ticks(h,192)
+        }else if(stage==='escape'){
+          Object.assign(h,createHorizon(),{stage:'escape',crew:true})
+          press=escapePress
+        }
+        press(h,start/1000)
+        assert.equal(h.nitroUsed,false)
+        if(stage==='purple')ticks(h,42)
+        press(h,(start+gap)/1000)
+        const success=stage==='escape'?h.nitroUsed:h.drivePhase===(stage==='idle'?'purple':'red')
+        assert.equal(success,gap<=350,'start '+start+' ms, interval '+gap+' ms')
+      }
+    }
+  })
 }
 
 test('one press or a slow pair cannot open the portal',()=>{

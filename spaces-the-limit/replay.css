@@ -1,0 +1,74 @@
+.tools #watchReplay,#leaderboard :is(#lbWatch,#lbReplay){
+  width:auto;padding:0 1.12em;border:1px solid #80f3df9e;color:#a6fff1;background:#063137cf;
+  font-weight:700;font-size:clamp(12px,1vw,17px);gap:.42em;border-radius:2em
+}
+#leaderboard :is(#lbWatch,#lbReplay){margin:0 auto 1em;height:2.8em}
+.tools #watchReplay svg{width:1em}
+#watchReplay:not([hidden])~#explore{display:none}
+@media(max-width:940px){
+  .tools:has(#watchReplay:not([hidden])) :is(#restart,#dusk,#boothSettings,#expand,#pause){display:none}
+  .tools #watchReplay{padding:0 .8em}
+}
+@media(max-width:620px){
+  .tools:has(#watchReplay:not([hidden])) :is(#sound,#openBoard){display:none}
+  header:has(#watchReplay:not([hidden])) #met{display:none}
+}
+body.playingBack :is(#app,#leaderboard){visibility:hidden}
+body.playingBack #leaderboard::backdrop,#replay::backdrop{background:transparent;backdrop-filter:none}
+body.playingBack #leaderboard{opacity:0}
+#replay{
+  visibility:visible;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;border:0;padding:clamp(14px,4vh,46px) clamp(15px,4vw,80px);color:#f8fbff;overflow:hidden;
+  background:linear-gradient(180deg,#030c21ce,transparent 27%,transparent 48%,#020b20a3 75%,#020a1bf5)
+}
+#replay[open]{display:flex;flex-direction:column;justify-content:space-between}
+#replay button{
+  color:white;border:1px solid #cee9ff54;background:#0b192ebe;height:clamp(35px,5.8vh,52px);
+  padding:0 1.18em;border-radius:7px;font:650 clamp(12px,1.02vw,17px) var(--mono);white-space:nowrap
+}
+#replay button:hover{border-color:white;background:#1a384dcc}
+#replay button[aria-pressed=true],#replay #rpPlay{background:var(--ice);color:#03212b;border-color:transparent}
+#replay #rpPlay{min-width:6.3em}
+#replay #rpSlow{color:#ffca82;border-color:#ffba6080;margin-left:auto}
+.rpTop,.rpControls,.rpTimeline,.rpData,#rpViews{display:flex;align-items:center;gap:clamp(5px,.68vw,12px)}
+.rpTop,.rpData,.rpTimeline{justify-content:space-between}
+.rpTop strong,.rpData span{display:block;font-size:clamp(10px,.86vw,15px);font-weight:800;text-transform:uppercase;letter-spacing:.15em;color:var(--ice)}
+.rpTop strong:before{content:'';display:inline-block;width:.72em;height:.72em;margin-right:.68em;background:currentColor;border-radius:50%}
+#rpTitle{display:block;font-size:clamp(14px,1.7vw,28px);font-weight:680;margin-top:.25em}
+#rpExit b{font-size:1.5em;margin-left:.6em}
+#replay #handoff{top:17%;bottom:auto}
+.rpDeck{width:min(100%,1120px);align-self:center}
+.rpData{gap:1.7em;justify-content:flex-end;text-shadow:0 2px 5px #051025;font-variant-numeric:tabular-nums}
+.rpData>div:first-child{margin-right:auto}
+.rpData span{color:#c8dced;margin-bottom:.2em}
+.rpData b,.rpData time{font-size:clamp(16px,1.65vw,29px);font-weight:630}
+#rpPhase{color:var(--gold)}
+.rpTimeline{margin:.65vh 0 1.4vh;gap:1em}
+#rpSeek{flex:1;min-width:0;cursor:pointer;accent-color:var(--ice);height:28px;margin:0;appearance:none;background:linear-gradient(to right,var(--ice) var(--played),#dfefff55 var(--played)) center/100% 4px no-repeat}
+#rpDuration{font:600 13px monospace;color:#c3d4e8}
+#rpViews{margin-left:auto}
+#replay.rpScreen :is(.rpControls,.rpTimeline,#rpExit){display:none}
+#replay.rpScreen{padding:5%}
+#replay.rpScreen .rpData{flex-wrap:wrap}
+#replay.rpScreen #rpTitle{font-size:clamp(16px,3vw,26px)}
+@media(max-width:800px){
+  .rpControls{flex-wrap:wrap}
+  #rpViews{order:2;width:100%;margin:0}
+  #rpViews button{flex:1;padding:0 4px}
+  .rpData{gap:2.6vw}
+  .rpData span{font-size:9px;letter-spacing:.06em}
+  .rpData b,.rpData time{font-size:clamp(12px,3vw,17px)}
+  #replay button{padding:0 .8em}
+}
+@media(max-width:480px){
+  .rpData{flex-wrap:wrap;justify-content:space-between}
+  .rpData>div:first-child{width:100%;display:flex;align-items:center;justify-content:space-between}
+  #rpDuration{font-size:11px}
+}
+@media(max-height:480px){
+  #replay{padding:10px 14px}
+  .rpTimeline{margin:0}
+  .rpControls{flex-wrap:nowrap}
+  #rpViews{order:0;width:auto;margin-left:auto}
+  #replay button{font-size:11px;padding:0 .55em;height:30px}
+}

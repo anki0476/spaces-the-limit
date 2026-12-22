@@ -4,11 +4,11 @@ import {ascentFx} from 'ascent-fx'
 import {descentBurn} from 'journey'
 import {touchdownCamera} from 'touchdown'
 import {padCamera,launchCamera,splitCamera,groundCamera,reentryCamera} from 'flight-cameras'
-import {padToOrbit} from 'pad-to-orbit'
+import {padToOrbit,handoffPreview} from 'pad-to-orbit'
 import {profile as vehicleProfile} from 'airframes'
 import {joint} from 'vessels'
 import * as T from 'three'
-import {preloadPlanet} from 'planets'
+import {preloadPlanets} from 'planets'
 import {entryCamera,entryTime} from 'landfall'
 import {titleView} from 'title'
 import {missionView} from 'mission-view'
@@ -18,6 +18,8 @@ import {createBooth} from 'booth'
 import {clockTime} from 'standings'
 import {debrief} from 'debrief'
 import {flightRace} from 'race'
+import {createReplay} from 'replay'
+import {graphics,presets,pixelRatio} from 'graphics'
 import {certificates} from 'certificate'
 import {makeScene} from 'orbit'
 import {makeHorizon} from 'horizon'
@@ -111,11 +113,9 @@ export function play({renderer,camera,world,art,light,render,dark}){
   // The steering thrusters stay attached through the 180 m camera handoff.
   const engines=ascentFx(art.ship.vessel,art.ship.spill),steering=steeringPulse()
   camera.far=360
-  // Generate planet surfaces once during idle frames, outside the control loop.
+  // Generate planet surfaces once, outside the control loop.
   const idle=window.requestIdleCallback||((fn)=>setTimeout(fn,35))
-  const worlds=['earth','mars','moon']
-  function prepare(){preloadPlanet(worlds.shift());if(worlds.length)idle(prepare)}
-  idle(prepare)
+  const earthReady=preloadPlanets(idle)
   const scenes=new Map()
   const destination=site=>{
     if(!scenes.has(site))scenes.set(site,makeScene(site))
@@ -123,13 +123,34 @@ export function play({renderer,camera,world,art,light,render,dark}){
   }
   const overlay=$('world'),ctx=overlay.getContext('2d')
   const horizon=makeHorizon(camera,render,ctx)
-  const still=matchMedia('(prefers-reduced-motion: reduce)').matches
-  const opening=titleView({world,camera,art,renderer,render,light,still})
+  const opening=titleView({world,camera,art,renderer,render,light})
   let lastTitle=-100,exitFlight,preview,lastSite,lastInspect=false,lastCount=0
   // Prepare the curved landscape while the pilot is still at the pad.
   const prepareExit=()=>exitFlight??=earthFlight(world,art)
-  if(booth)idle(prepareExit)
+  // Queue upcoming shaders once during setup, never wait for them to finish.
+  // Direct starts and devices without parallel linking retain lazy drawing.
+  const prepared=new Set()
+  function prepareFlight(mission){
+    function schedule(key,build){
+      if(prepared.has(key))return
+      prepared.add(key)
+      earthReady.then(()=>idle(()=>{
+        if(renderer.getContext().isContextLost()){prepared.delete(key);return}
+        const scene=build()
+        render.prepare?.(scene)
+      }))
+    }
+    schedule('earth',()=>{prepareExit();return world})
+    if(mission===5&&render.prepare)schedule('rescue',horizon.prepare)
+    if(mission>1&&render.prepare){
+      // Missions 2–4 cast a directional shadow in orbit. Vesper does not.
+      const shadow=mission!==5
+      schedule(shadow?'transfer':'vesper',()=>handoffPreview(world,destination('space'),shadow))
+    }
+  }
+  renderer.domElement.addEventListener('webglcontextrestored',()=>prepared.clear())
   function title(ms,site,countdown=0){
+    const still=Scene.graphics.reduced
     race.hide()
     const inspect=!!booth&&!site&&booth.inspecting()
     if(!dirty&&lastSite===site&&lastInspect===inspect&&lastCount===countdown&&(still||ms-lastTitle<32))return
@@ -140,16 +161,16 @@ export function play({renderer,camera,world,art,light,render,dark}){
     const dt=Math.min(.12,(ms-lastTitle)/1000)
     if(site){
       opening.leave(night)
-      preview??=missionView(camera,render,still)
-      preview.draw(site,dt,dirty)
-    }else opening.draw(dt,dark,!!booth,inspect,countdown)
+      preview??=missionView(camera,render)
+      preview.draw(site,dt,dirty,still)
+    }else opening.draw(dt,dark,!!booth,inspect,countdown,still)
     lastInspect=inspect
     lastSite=site
     lastTitle=ms;dirty=false
     $('status').hidden=true
     document.body.dataset.ready='yes'
   }
-  let t=2.5,lastShadow=-1,night=+dark,dirty=true
+  let liveTime=2.5,lastShadow=-1,night=+dark,dirty=true
   const v=new T.Vector3()
   let xScale=.25
   const project=(x,h)=>{
@@ -159,8 +180,11 @@ export function play({renderer,camera,world,art,light,render,dark}){
   function resize(){
     camera.aspect=innerWidth/innerHeight
     const ratio=Math.min(2,devicePixelRatio)
-    renderer.setPixelRatio(Math.min(Math.max(1.1,ratio),Math.sqrt(1250000/(innerWidth*innerHeight))))
+    const g=Scene.graphics
+    renderer.setPixelRatio(pixelRatio(g.level,innerWidth,innerHeight,ratio))
+    render.contact?.(presets[g.level].contact)
     renderer.setSize(innerWidth,innerHeight)
+    g.sync()
     overlay.width=Math.round(innerWidth*ratio);overlay.height=Math.round(innerHeight*ratio)
     ctx.setTransform(ratio,0,0,ratio,0,0)
     booth?.attract.invalidate()
@@ -247,27 +271,27 @@ export function play({renderer,camera,world,art,light,render,dark}){
     ctx.restore()
   }
   let flyToOrbit
-  const trackerPower=s=>Scene.cinematics&&!still?padBurn(s):0
+  const trackerPower=s=>Scene.cinematics&&!Scene.graphics.reduced?padBurn(s):0
   const ease=T.MathUtils.smoothstep,lerp=T.MathUtils.lerp
-  function draw(s,dt,launching,countdown=0){
-    if(!dirty&&dt===0&&night===+dark)return
+  function draw(s,dt,launching,countdown=0,replayView){
+    const still=Scene.graphics.reduced
+    if(!replayView&&!dirty&&dt===0&&night===+dark)return
     lastCount=null // Always repaint the booth pad when a cinematic countdown is canceled.
     if(s.horizon){
       opening.leave(night)
       exitFlight?.leave(night)
       race.hide()
       showEngines({...s,power:s.horizon.power||+s.horizon.burn,rcs:s.horizon.steer},art.ship,null,0,false)
-      horizon.draw(s.horizon,dt,Scene.cinematics&&!still)
+      horizon.draw(s.horizon,dt,Scene.cinematics&&!still,replayView)
       $('status').hidden=true
       document.body.dataset.ready='yes'
       dirty=false
       return
     }
-    const cinema=Scene.cinematics,solo=s.mission===1,remote=s.body!=='earth',dock=s.body==='iss'
+    const cinema=replayView?!still:Scene.cinematics,solo=s.mission===1,remote=s.body!=='earth',dock=s.body==='iss'
     const counting=cinema&&s.phase==='ready'&&countdown>0
     const rangeShot=counting&&countdown<1
     if(!rangeShot)opening.leave(night)
-    if(s.phase==='ready'&&dirty&&!exitFlight)idle(prepareExit)
     const handoff=s.phase==='handoff'&&cinema&&!still
     const arrival=remote&&!dock?entryTime(s):0
     const climbing=!remote&&(['ascent','staging','separation','coast','entry'].includes(s.phase)||s.phase==='done'&&s.h>1)
@@ -284,8 +308,10 @@ export function play({renderer,camera,world,art,light,render,dark}){
     const relight=trackerPower(s)
     const pulse=steering(s,attitude)
     showEngines(s,art.ship,pulse,arrival,relight>0)
-    if(!still||s.phase!=='ready')t+=dt
     const ascent=s.phase==='ascent',done=s.phase==='done'
+    if(!replayView&&(!still||s.phase!=='ready'))liveTime+=dt
+    // Effects must advance on a scrub as well as on a rendered frame.
+    const t=replayView?2.5+s.time+(done?s.stageTime:0):liveTime
     const landed=s.phase==='recovered'||(done&&s.success)
     if(night!==+dark){
       night=still?+dark:T.MathUtils.damp(night,+dark,5,dt)
@@ -379,7 +405,7 @@ export function play({renderer,camera,world,art,light,render,dark}){
       camera.lookAt(side*.93,.64,-reach*.94)
       distance=reach
       if(!dock&&s.arrived){
-        if(s.phase==='approach')distance=entryCamera(camera,s,x,frame)
+        if(s.phase==='approach')distance=entryCamera(camera,s,x,frame,still)
         else landingView()
       }else if(dock&&s.arrived){
         const dip=s.phase==='approach'?ease(s.stageTime,0,Flight.entryDuration(s)):1
@@ -402,10 +428,43 @@ export function play({renderer,camera,world,art,light,render,dark}){
       $('app').classList.toggle('onboard',onboard)
       dirty=true
     }
+    if(replayView&&replayView!=='cinematic'&&!handoff){
+      camera.up.set(0,1,0)
+      const height=s.separated?joint:vehicleProfile(art.ship.design.id).top
+      if(!remote&&replayView==='onboard'){
+        distance=onboardCamera(camera,art.cameraMount,x).distance
+      }else{
+        // Before arrival the tracking camera rides alongside the probe.
+        // Once on approach, anchor it to the pad or station instead.
+        const payload=flight?.scene.getObjectByName('Orbital payload')
+        const point=payload?payload.position.clone():art.ship.vessel.localToWorld(new T.Vector3(0,height*.46,0))
+        if(payload)point.y+=s.arrived?1:0
+        if(replayView==='onboard'){
+          camera.fov=76
+          if(s.arrived&&s.phase!=='approach'&&!dock){
+            camera.position.copy(point).add(new T.Vector3(1.55,1.48,1.1))
+            camera.lookAt(point.x+.88,point.y-1.75,point.z-.04)
+          }else{
+            camera.position.copy(point).add(new T.Vector3(1.15,1.3,1.65))
+            camera.lookAt(point.x+.46,point.y+.36,point.z-3)
+          }
+          distance=camera.position.distanceTo(point)
+        }else{
+          if(!remote)camera.position.set(.16,deck+1.08,-5.6)
+          else if(!s.arrived||s.phase==='approach')camera.position.copy(point).add(new T.Vector3(6,1.9,4))
+          else camera.position.set(4.8,dock?-1:1.28,6.4)
+          camera.lookAt(point)
+          distance=camera.position.distanceTo(point)
+          const span=remote?6.2:height*1.65
+          camera.fov=T.MathUtils.radToDeg(2*Math.atan(span*Math.max(1,.71/camera.aspect)/(2*distance)))
+        }
+      }
+    }
     if(dock&&flight)camera.applyMatrix4(flight.motion)
     perspective()
     if(air&&!still)exitFlight.comets(s,camera,!shot)
-    race.draw(s,camera,altitude,deck,night)
+    if(replayView)race.hide()
+    else race.draw(s,camera,altitude,deck,night)
     world.fog.near=distance+(s.phase==='ready'?7:2)
     world.fog.far=distance+39
     if(rangeShot)opening.padSky(dark,distance)
@@ -417,7 +476,7 @@ export function play({renderer,camera,world,art,light,render,dark}){
       world.fog.near+=Math.max(0,height-65)*unit
       world.fog.far+=reveal*(172+.88*height)*unit+height*.8*unit
     }
-    if(dirty||t-lastShadow>.15||arrival>0&&arrival<1){
+    if(dirty||Math.abs(t-lastShadow)>presets[Scene.graphics.level].shadowInterval||arrival>0&&arrival<1){
       renderer.shadowMap.needsUpdate=true;lastShadow=t
     }
     const distant=flight?1-ease(arrival,.68,1):climbing?ease(s.h,115,1830):0
@@ -425,7 +484,8 @@ export function play({renderer,camera,world,art,light,render,dark}){
       flyToOrbit??=padToOrbit(world,art,flight,prepareExit().hills)
       flyToOrbit(camera,s,x,t,night,render)
     }else render(flight?.scene??world,distance,onboard ? .18 : 1-.82*distant,distant)
-    if(flight&&arrival<1){
+    if(replayView)ctx.clearRect(0,0,innerWidth,innerHeight)
+    else if(flight&&arrival<1){
       ctx.clearRect(0,0,innerWidth,innerHeight)
       if(dock&&s.phase==='return'){
         const point=(x,y)=>{
@@ -471,7 +531,11 @@ export function play({renderer,camera,world,art,light,render,dark}){
     leave(){carrier?.leave();dirty=true}
   }
   window.Scene={canvas:renderer.domElement,draw,title,resize,rollout,booth,clockTime,debrief,race,trackerPower,certificate:certificates(art.ship),hangar:hangar(art.ship,renderer,booth),reset:()=>{dirty=true}}
-  Object.assign(window.Scene,{horizon,horizonAudio:makeHorizonAudio()})
+  Object.assign(window.Scene,{horizon,horizonAudio:makeHorizonAudio(),prepareFlight,replay:createReplay(art.ship,booth)})
+  Scene.graphics=graphics(()=>{
+    resize()
+    window.dispatchEvent(new Event('flightgraphics'))
+  })
   const script=document.createElement('script')
   script.textContent=$('flight-code').textContent
   document.body.append(script)

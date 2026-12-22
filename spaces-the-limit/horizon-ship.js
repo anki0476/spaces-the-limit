@@ -344,6 +344,7 @@ export function makeHorizonShip(scene,camera){
     // The site and the vehicle use the same camera frame at every altitude.
     const ground=site.base
     ground.visible=j>6.78
+    site.beacon.intensity=0
     const detach=ease(entry,.065,.39)
     let focus=distance
     if(ground.visible){
@@ -415,6 +416,6 @@ export function makeHorizonShip(scene,camera){
       body.position.x-=ease(st,0,.65)*width
       focus=lerp(focus,7,ease(st,0,.96))
     }
-    return {focus,local,trail:site.trail,breakup}
+    return {focus,local,trail:site.trail,breakup,body,ground}
   }
 }

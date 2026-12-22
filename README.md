@@ -4,7 +4,7 @@
 
 Altitude Run is a rocket landing challenge for one player at a time. Every extra second of thrust trades landing fuel for altitude. Only safe returns count toward the daily leaderboard.
 
-[**Play Altitude Run**](https://anki0476.github.io/spaces-the-limit/?booth) · [All five missions](https://anki0476.github.io/spaces-the-limit/) · [Spectator screen](https://anki0476.github.io/spaces-the-limit/?spectator)
+[**Play Altitude Run**](https://anki0476.github.io/spaces-the-limit/?booth) · [All five missions](https://anki0476.github.io/spaces-the-limit/) · [Spectator screen](https://anki0476.github.io/spaces-the-limit/?spectator) · [Operator dashboard](https://anki0476.github.io/spaces-the-limit/?operator)
 
 [![ORBIT racing NOVA’s cyan blueprint above Earth in Altitude Run](spaces-the-limit/docs/showcase/ghost-race.jpg)](https://youtu.be/3i3JWXomxiU)
 
@@ -33,6 +33,10 @@ node serve.mjs
 2. Hold **Space** to launch. Release at the amber cue to save fuel. Steer back over the pad with **A/D** or **←/→**. Tap and release **Space** at each brake prompt. Touch controls work too.
 3. Open **Pilot skill report** to review your flight or download a certificate after landing safely. Choose **Next pilot** to race the previous rocket’s blueprint ghost. Switch **Race ghost** off at the pad for a solo flight.
 4. For an audience, open [Spectator](http://127.0.0.1:8176/?spectator) in a second window on the same computer, browser profile, host and port. Keep the booth focused. Standings are local to that browser. The optional selfie feature needs localhost or HTTPS and camera permission.
+
+5. Open the [operator dashboard](http://127.0.0.1:8176/?operator) in the same browser profile to track sessions, landings and repeat play. Export a CSV for the selected day. The [host booth](http://127.0.0.1:8176/?booth&host) also links to the dashboard from Settings.
+
+Choose **Replay** after a successful flight to switch cameras or review the landing in slow motion. New daily records trigger a highlight on the spectator display. Under **Settings**, choose automatic or fixed graphics quality and reduce motion. These controls leave flight physics and ranking unchanged.
 
 Leave a fresh booth untouched for 30 seconds to see the daily leader’s rocket and a silent 3D flight demonstration. Press Space or tap to return to pilot setup.
 

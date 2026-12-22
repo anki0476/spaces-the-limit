@@ -200,7 +200,8 @@ for(const name of ['music','effects']){
   control.oninput=()=>{Sound.adjust(name,control.valueAsNumber);showValue()}
   if(name==='effects')control.onchange=()=>Sound.tone(440,.12)
 }
-Scene.cinematics=saved('cameras',!matchMedia('(prefers-reduced-motion: reduce)').matches)
+let cameraChoice=saved('cameras',true)
+Scene.cinematics=cameraChoice&&!Scene.graphics.reduced
 if(!query.has('night')&&!query.has('day')&&saved('night',false))$('dusk').click()
 $('dusk').addEventListener('click',()=>remember('night',$('dusk').getAttribute('aria-pressed')==='true'))
 $('titleSound').innerHTML=$('sound').innerHTML.replaceAll('id="','id="title-')
@@ -212,6 +213,7 @@ function syncSettings(){
   $('radioPref').textContent=radioOn?'On':'Off'
   $('radioPref').setAttribute('aria-pressed',radioOn)
   $('camPref').textContent=Scene.cinematics?'On':'Off'
+  $('camPref').disabled=Scene.graphics.reduced
   $('lightingPref').textContent=$('dusk').getAttribute('aria-pressed')==='true'?'Night':'Day'
   $('screenPref').textContent=document.fullscreenElement?'Exit':'Enter'
   $('expand').hidden=!document.fullscreenEnabled||!!booth&&flight.phase!=='ready'
@@ -231,7 +233,16 @@ $('radioPref').onclick=()=>{
   else Sound.silence()
 }
 $('lightingPref').onclick=()=>{$('dusk').click();syncSettings()}
-$('camPref').onclick=()=>{Scene.cinematics=!Scene.cinematics;remember('cameras',Scene.cinematics);syncSettings()}
+$('camPref').onclick=()=>{
+  cameraChoice=Scene.cinematics=!Scene.cinematics
+  remember('cameras',cameraChoice)
+  syncSettings()
+}
+window.addEventListener('flightgraphics',()=>{
+  Scene.cinematics=cameraChoice&&!Scene.graphics.reduced
+  if(!Scene.cinematics&&rolloutStart!==null)endRollout()
+  syncSettings()
+})
 $('expand').onclick=$('screenPref').onclick=async()=>{
   try{
     if(document.fullscreenElement)await document.exitFullscreen()
@@ -279,6 +290,10 @@ $('missionsHome').onclick=$('manualPlay').onclick=()=>show('routes')
 $('garageHome').onclick=$('garageOpen').onclick=openGarage
 $('otherMissions').onclick=()=>menu(true,'routes')
 $('boothSettings').onclick=()=>menu(true,'settings')
+if(booth&&query.has('host')){
+  $('hostLink').hidden=false
+  $('openOperator').onclick=()=>window.open('?operator','_blank','noopener')
+}
 if(booth)$('backHome').textContent='←  Launch pad'
 // A hangar visit from the mission picker waits for a destination before rollout.
 let deliveryPending=false
@@ -350,7 +365,7 @@ function navigate(e){
       e.preventDefault();items[previewMission-1].click()
     }
   }else{
-    arrowFocus(e,'#subPage button,#subPage input')
+    arrowFocus(e,'#subPage button,#subPage input,#subPage select')
   }
   return true
 }
@@ -438,12 +453,18 @@ function transportFrame(ms){
   return true
 }
 function reset(n=flight.mission,retry=false,practice=false){
+  if(retry&&flight.recovered&&!flight.success)booth?.metrics.retry()
+  else{
+    booth?.metrics.abandon()
+    Scene.replay.reset()
+  }
   Scene.certificate.reset()
   Scene.debrief.clear()
   Scene.race.reset()
   menu(false)
   if(booth){acc=0;Sound.handoff()}
   flight=retry&&flight.recovered&&!flight.success?Flight.checkpoint(flight):Flight.make(n)
+  if(!practice&&flight.phase==='ready')Scene.prepareFlight(n)
   if(practice){
     flight=Flight.checkpoint(flight)
     beginRescue(flight,true,query.has('flyby'))
@@ -453,7 +474,7 @@ function reset(n=flight.mission,retry=false,practice=false){
   Scene.reset();hud(flight)
 }
 function choosingRocket(){return booth&&flight.phase==='ready'&&!booth.chosen}
-function press(id,action){
+function press(id,action,stamp){
   if(graphicsLost)return
   Sound.start()
   if(selecting||rolloutStart!==null)return
@@ -465,6 +486,7 @@ function press(id,action){
     if(action!=='burn'||retryDelay>0)return
     const {practice,horizon}=flight
     if(flight.success){reset(5,false,true);return}
+    booth?.metrics.retry()
     flight=Flight.checkpoint(flight)
     beginRescue(flight,practice,true,horizon)
     return
@@ -478,7 +500,8 @@ function press(id,action){
   if(action==='burn'&&!down('burn')){
     pendingTap=true
     if(flight.horizon){
-      const h=flight.horizon,now=performance.now()/1000
+      // Judge the gesture at input time, even if rendering delayed dispatch.
+      const h=flight.horizon,now=(stamp??performance.now())/1000
       if(h.arrived)Scene.horizon.escapePress(h,now)
       else Scene.horizon.drivePress(h,now)
     }
@@ -498,15 +521,16 @@ for(const action of controls){
   const b=$(action)
   b.onpointerdown=e=>{
     if(e.button!==0||action==='burn'&&choosingRocket())return
-    e.preventDefault();b.setPointerCapture(e.pointerId);press(e.pointerId,action)
+    e.preventDefault();b.setPointerCapture(e.pointerId);press(e.pointerId,action,e.timeStamp)
   }
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>release(e.pointerId)
   b.oncontextmenu=e=>e.preventDefault()
 }
 window.addEventListener('keydown',e=>{
-  if(booth?.board.visible||Scene.certificate.visible||Scene.race.visible)return
+  if(Scene.replay.visible||booth?.board.visible||Scene.certificate.visible||Scene.race.visible)return
+  if(e.target===$('graphicsPref')&&e.code!=='Escape')return
   if(selecting&&panel==='settings'&&e.target.type==='range'){
-    if(e.code==='ArrowUp'||e.code==='ArrowDown')arrowFocus(e,'#subPage button,#subPage input')
+    if(e.code==='ArrowUp'||e.code==='ArrowDown')arrowFocus(e,'#subPage button,#subPage input,#subPage select')
     if(e.code!=='Escape'&&e.code!=='KeyM')return
   }
   if(booth&&!selecting&&!paused&&rolloutStart===null&&flight.phase==='ready'&&!countTicks&&!active.size&&
@@ -535,7 +559,7 @@ window.addEventListener('keydown',e=>{
   }
   if(navigate(e))return
   if(e.code==='Escape'){menu(!selecting);return}
-  if(keys[e.code])press(e.code,keys[e.code])
+  if(keys[e.code])press(e.code,keys[e.code],e.timeStamp)
   if(e.code==='KeyR')restartFlight()
   if(e.code==='KeyP')pause(!paused)
 })
@@ -545,6 +569,7 @@ $('restart').onclick=restartFlight
 $('pause').onclick=()=>pause(!paused)
 function backToBooth(fresh=false){
   if(fresh){
+    Scene.replay.close()
     handoff.clear()
     deliveryPending=false
     endRollout()
@@ -615,7 +640,9 @@ function rescueTick(s){
     s.phase='done';s.success=h.stage==='won'
     s.result=s.success?'Crew rescued':h.reason
     s.score=s.success?Math.round(s.time*100)/100:0
-    retryDelay=Scene.cinematics?(h.capture?4.25:3):.45
+    // The failure shot keeps playing until input. Only the successful
+    // celebration may hold the controls longer, after the race clock stops.
+    retryDelay=s.success&&Scene.cinematics?3:.45
     if(booth&&s.success&&!s.practice)booth.finish(s)
     else if(s.success&&!s.practice){
       saveProgress()
@@ -623,6 +650,12 @@ function rescueTick(s){
   }
 }
 function tick(){
+  const phase=flight.phase,finished=phase==='done'&&flight.success
+  simulateTick()
+  if(booth&&phase!==flight.phase)booth.metrics.stage(flight)
+  if(!finished&&flight.phase!=='ready')Scene.replay.record(flight,Flight.DT)
+}
+function simulateTick(){
   const s=flight,old=s.phase,mark=s.mark
   if(s.horizon)return rescueTick(s)
   if(s.mission===5&&old==='handoff'){
@@ -1006,6 +1039,7 @@ function hud(s){
 }
 let prev=0,acc=0
 const handoff=booth?.sessionTimer(touched=>{
+  if(Scene.replay.visible)return Scene.replay.running?'':'pause'
   if(booth.board.visible||selecting||$('flagDialog').open||Scene.certificate.visible||Scene.race.visible)return 'setup'
   if(rolloutStart!==null||countTicks)return ''
   if(paused)return 'pause'
@@ -1025,6 +1059,16 @@ const handoff=booth?.sessionTimer(touched=>{
 function frame(ms){
   if(graphicsLost){requestAnimationFrame(frame);return}
   handoff?.check()
+  const flying=!selecting&&!paused&&!booth?.board.visible&&!Scene.certificate.visible&&!Scene.race.visible&&
+    !['ready','done','recovered','injection'].includes(flight.phase)
+  Scene.graphics.frame(ms,!document.hidden&&(Scene.replay.visible?Scene.replay.running:flying))
+  if(Scene.replay.visible||Scene.replay.monitor){
+    if(Scene.replay.visible){
+      Sound.music(null)
+      Scene.replay.frame(ms)
+    }
+    prev=ms;requestAnimationFrame(frame);return
+  }
   if(booth&&booth.attract.update(ms,handoff.untouched&&!selecting&&!paused&&!booth.chosen&&
       flight.mission===1&&flight.phase==='ready'&&!countTicks&&rolloutStart===null&&
       !booth.board.visible&&!Scene.certificate.visible&&!$('flagDialog').open&&!booth.inspecting())){
@@ -1063,8 +1107,12 @@ function frame(ms){
   requestAnimationFrame(frame)
 }
 window.addEventListener('resize',Scene.resize)
+$('replay').addEventListener('beforetoggle',e=>{
+  if(e.newState==='open'){Sound.silence();Sound.motor(0);lastEngine=0}
+})
 Scene.resize()
 menu(!valid(first))
+if(!query.has('practice'))Scene.prepareFlight(flight.mission)
 if(first===5&&query.has('practice')){
   flight=Flight.checkpoint(flight)
   beginRescue(flight,true,query.has('flyby'))

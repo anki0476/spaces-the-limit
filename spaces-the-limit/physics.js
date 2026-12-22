@@ -322,8 +322,8 @@ const Flight = (()=>{
       }
     }
   }
-  function steering(s,steer){
-    const {body,h}=s,earth=body==='earth'
+  function steering(s,steer,dt=DT,h=s.h){
+    const {body}=s,earth=body==='earth'
     s.wind=wind(h,body)
     if(s.mission===1)s.wind*=Math.exp(-h/11500)
     // Crosswind response in the playable low-altitude corridor. RCS has
@@ -336,12 +336,12 @@ const Flight = (()=>{
       if(body==='mars')a=.43*(s.wind-s.vx)+8*steer
       if(body==='moon')a=4.2*steer
       if(body==='iss')a=1.6*steer
-      s.vx+=a*DT
-      s.x+=s.vx*DT
+      s.vx+=a*dt
+      s.x+=s.vx*dt
     }
-    s.tilt+=((enabled?steer*.16:0)-s.tilt)*DT*6
+    s.tilt+=((enabled?steer*.16:0)-s.tilt)*dt*6
   }
-  function returnStep(s,tap){
+  function returnStep(s,tap,steer){
     const {body}=s,dock=body==='iss',earth=body==='earth',long=earth&&s.mission>1
     if(tap&&s.fuel>0){
       s.burst=BURST_TICKS;s.pulses++;s.lastTapAt=s.time
@@ -363,18 +363,24 @@ const Flight = (()=>{
     if(earth)k=(soloBrake.drag+soloBrake.vent*s.power)*Math.exp(-s.h/8500)
     if(body==='mars')k=.00056*Math.exp(-s.h/11100)
     const a=s.power*thrust-gravity(body,s.h)-Math.sign(s.vy)*Math.min(soloBrake.maxDrag,k*s.vy*s.vy)
-    vertical(s,a,DT)
+    const height=s.h
+    const duration=vertical(s,a,DT)
+    // Stop lateral travel at the same instant as vertical impact. The
+    // vertical-only fuel forecast calls this without a steering command.
+    if(steer!==undefined)steering(s,steer,duration,height)
     if(s.h<=0)contact(s)
     else if(dock&&(s.h>27||s.stageTime>60))finish(s,'Missed port')
   }
   function vertical(s,a,dt){
     const dy=s.vy*dt+.5*a*dt*dt
     const contact=s.h+dy<=0 && s.vy<0
+    const initial=s.vy,height=s.h
     // Resolve the velocity at the ground crossing within this step.
     s.vy=contact?-Math.sqrt(Math.max(0,s.vy*s.vy-2*a*s.h)):s.vy+a*dt
     s.h=Math.max(0,s.h+dy);s.elapsed+=dt
     if(s.body==='earth')s.peak=Math.max(s.peak,s.h)
     s.peakSpeed=Math.max(s.peakSpeed,-s.vy)
+    return contact?Math.min(dt,2*height/(-initial-s.vy)):dt
   }
   // Scale time, not height. The clock is 1x through the launch cameras
   // and at the pad. Limit fractional height changes when crossing layers.
@@ -485,9 +491,8 @@ const Flight = (()=>{
       // Report the actual turn to the renderer, including the tilt stops.
       s.rcs=Math.sign(s.pitch-prior)
     }
-    steering(s,steer)
-    if(s.phase==='return')returnStep(s,tap)
-    else launch(s,thrust||tap)
+    if(s.phase==='return')returnStep(s,tap,steer)
+    else {steering(s,steer);launch(s,thrust||tap)}
   }
   return {make,step,splitWindow,entryDuration,entryCorrection,altitudePlan,hudPlan,padCorrection,pitchTarget,routeInfo,VMAX,checkpoint,gravity,wind,zone,bottom,DT,LIMIT,SAFE_Y,SAFE_X,BURST_TICKS,planets,names,destinations,KARMAN,soloBrake}
 })()

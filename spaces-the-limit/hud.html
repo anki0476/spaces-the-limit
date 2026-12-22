@@ -3,6 +3,7 @@
   <time id="met" aria-label="Mission elapsed time">T+00:00:00</time>
   <div class="tools">
     <button type="button" id="openBoard" hidden aria-label="Leaderboard" title="Altitude Run leaderboard" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 5h14v8a7 7 0 0 1-14 0zM9 8H4v3q0 5 6 5m13-8h5v3q0 5-6 5M16 20v6m-5 1h10"/></svg><span>Leaderboard</span></button>
+    <button id="watchReplay" aria-haspopup="dialog" aria-label="Watch flight replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l12-8z" fill="currentColor"/></svg>Replay</button>
     <button id="missions" title="Main menu (Esc)">Menu</button>
     <button id="explore" title="Explore Pine Ridge in 3D" aria-label="Explore Pine Ridge in 3D">Explore</button>
     <button id="dusk" title="Switch lighting (N)" aria-label="Night lighting" aria-pressed="false">&#9790;</button>
@@ -166,6 +167,31 @@
   <span class="reelStart"><kbd>Space</kbd> <span>Take the challenge</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></span>
 </button>
 <!-- standings -->
+<dialog id="replay" aria-label="Flight replay">
+  <div class="rpTop">
+    <div><strong id="rpLabel">Flight replay</strong><span id="rpTitle"></span></div>
+    <button id="rpExit" aria-label="Exit replay">Exit replay <b>×</b></button>
+  </div>
+  <div class="rpDeck">
+    <div class="rpData">
+      <div><span id="rpPhase"></span><time id="rpClock"></time></div>
+      <div><span id="rpRangeLabel">Altitude</span><b id="rpRange"></b></div>
+      <div><span id="rpSpeedLabel">Vert. speed</span><b id="rpSpeed"></b></div>
+      <div><span>Fuel</span><b id="rpFuel"></b></div>
+    </div>
+    <div class="rpTimeline"><input id="rpSeek" type="range" min="0" step="any" aria-label="Seek through flight"><time id="rpDuration"></time></div>
+    <div class="rpControls">
+      <button id="rpPlay" autofocus>Pause</button>
+      <button id="rpRate" title="Playback speed">1×</button>
+      <div id="rpViews" role="group" aria-label="Camera angle">
+        <button data-view="cinematic">Cinematic</button>
+        <button data-view="onboard">Onboard</button>
+        <button data-view="ground">Ground track</button>
+      </div>
+      <button id="rpSlow">Touchdown</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="skills" aria-labelledby="skillsTitle">
   <div class="skillHeader">
     <div><div id="skillMission"></div><h2 id="skillsTitle">Pilot skill report</h2></div>
@@ -294,9 +320,17 @@
       <output id="effectsValue" for="effectsVolume"></output>
     </label>
     <div class="pref">Mission Control <button id="radioPref" aria-label="Mission Control voice and applause"></button></div>
+    <div class="pref">
+      <div>Graphics quality <small id="graphicsInfo"></small></div>
+      <select id="graphicsPref" aria-label="Graphics quality" aria-describedby="graphicsInfo">
+        <option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option>
+      </select>
+    </div>
+    <div class="pref">Reduce motion <button id="motionPref" aria-label="Reduce motion"></button></div>
     <div class="pref">Rollout &amp; flight cameras <button id="camPref"></button></div>
     <div class="pref">Launch site lighting <button id="lightingPref"></button></div>
     <div class="pref">Fullscreen <button id="screenPref"></button></div>
+    <div class="pref" id="hostLink" hidden>Operator dashboard <button id="openOperator">Open ↗</button></div>
     <p id="preferencesNote">Music softens when Mission Control speaks. Effects include engines, flight cues and applause. Press M to mute all audio.</p>
   </div>
  </div>

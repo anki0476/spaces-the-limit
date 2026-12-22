@@ -102,13 +102,13 @@ export function landingSite(parent,body){
   return {terrain,place}
 }
 
-export function entryCamera(camera,s,x,frame){
+export function entryCamera(camera,s,x,frame,still=false){
   const u=entryTime(s),mars=s.body==='mars'
   const start=camera.clone()
   const height=1.029+.25*s.terminal.h/(1+.014*s.terminal.h)
   const a=ease(u,0,.4)
   const shipX=lerp(s.side,x,a),shipY=height*ease(u,.39,.95)
-  const bank=Math.sin(pi*ease(u,.015,.84))
+  const bank=still?0:Math.sin(pi*ease(u,.015,.84))
   const sweep=(mars?1:-1)*bank
   const descent=ease(u,.51,.975)
   const pitch=.195+.052*bank+.713*ease(u,.255,.795)

@@ -2,6 +2,7 @@ import {countries,models,flagImage} from 'airframes'
 import {badge,flagPicker} from 'flag-picker'
 import {callsign as clean,createStandings,clockTime,percent,missionNames} from 'standings'
 import {broadcast} from 'broadcast'
+import {operations} from 'operations'
 import {gapToNext,sessionTimer} from 'handoff'
 import {altitude as format,createLeaderboard} from 'leaderboard'
 import {attractMode} from 'attract'
@@ -19,6 +20,7 @@ function freshPilot(previous){
 }
 
 export function createBooth(ship,renderer){
+  const metrics=operations()
   const app=$('app'),input=$('callsign'),flag=$('pilotCountry'),dialog=$('flagDialog')
   let pilot,model,mission,flightId,improved=false,checkAt=0,view,inspectUntil=0
   const boards=new Map()
@@ -29,7 +31,8 @@ export function createBooth(ship,renderer){
   const attract=attractMode(ship,renderer,scores(),format,badge)
   const board=createLeaderboard(scores,()=>pilot.id,()=>mission||1)
   let challenge=null
-  const report=broadcast(()=>({...pilot,model:(model??models[0]).id}),n=>scores(n).read(),()=>challenge)
+  let livePilot
+  const report=broadcast(()=>livePilot,n=>scores(n).read(),()=>challenge)
   for(const id of ['openBoard','dailyRecord','missionGoal','rankLink'])$(id).onclick=()=>board.open()
   app.classList.add('booth')
   $('exitRoutes').textContent='←  Booth'
@@ -69,11 +72,14 @@ export function createBooth(ship,renderer){
     checkAt=Date.now()+1000
   }
   function begin(n){
+    metrics.begin(n)
+    leader=null
     flightId=newId()
     const pro=scores(n).read().pro
     challenge=pro?{name:pro.name,score:pro.score}:null
     improved=false
   }
+  let leader=null
   function finish(s){
     if(!flightId||s.mission!==mission)return
     const standings=scores(mission)
@@ -81,12 +87,15 @@ export function createBooth(ship,renderer){
     const prior=standings.read().rows.find(r=>r.pilotId===pilot.id)
     const previous=prior&&{rank:prior.rank,score:prior.score,time:prior.time}
     improved=standings.finish(s,pilot,model.id,flightId)
+    leader=improved&&standings.read().rows[0]?.flightId===flightId?flightId:null
     flightId=null
     loadTarget()
     const rank=standings.read().rows.find(r=>r.pilotId===pilot.id)?.rank
     return {rank,challenge,previous,improved}
   }
   function paint(){
+    // Publish an immutable identity only when the pilot or markings change.
+    livePilot={...pilot,model:(model??models[0]).id}
     const name=countries.find(c=>c.code===pilot.country)?.name||'No flag'
     $('pilotCountryName').textContent=name
     flag.title=name
@@ -104,6 +113,8 @@ export function createBooth(ship,renderer){
     window.Scene?.reset()
   }
   function newPilot(){
+    metrics.end()
+    leader=null
     flightId=null;improved=false
     challenge=null
     inspectUntil=0
@@ -232,7 +243,7 @@ export function createBooth(ship,renderer){
     const gates=s.gates.length?'  ·  Rings '+percent(s.gates.reduce((a,b)=>a+b,0)/s.gates.length):''
     return tilt+gates+'  ·  '+s.retries+(s.retries===1?' retry':' retries')
   }
-  return {update,begin,finish,newPilot,equip,inspecting,board,attract,sessionTimer,result:()=>resultText,summary,clockTime,format,guide,get pilot(){return pilot},get chosen(){return !!model}}
+  return {update,begin,finish,newPilot,equip,inspecting,board,attract,metrics,sessionTimer,result:()=>resultText,summary,clockTime,format,guide,get leader(){return leader},get pilot(){return pilot},get chosen(){return !!model}}
 }
 
 // Only one instruction takes priority at a time. The flight model owns both

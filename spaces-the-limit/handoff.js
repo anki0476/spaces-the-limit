@@ -45,7 +45,7 @@ export function sessionTimer(getMode,reset){
     if(left==null)return
     // Native dialogs are in the top layer. Their controls need to stay
     // reachable even when it is a flag picker or leaderboard that was left open.
-    const host=document.querySelector('dialog[open]')||document.getElementById('app')
+    const host=document.querySelector('#replay[open]')||document.querySelector('dialog[open]')||document.getElementById('app')
     if(banner.parentNode!==host)host.append(banner)
     if(seconds.textContent!==left+'s')seconds.textContent=left+'s'
   }

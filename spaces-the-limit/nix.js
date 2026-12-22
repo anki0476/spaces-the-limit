@@ -286,21 +286,26 @@ export function rescueSite(parent){
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const site=model(base,c=>{ridges(c,rand);beaconBase(c)})
   const crew=survivor(site)
-  const beacon=new T.PointLight(0xff692e,5.5,4)
-  beacon.position.set(4.74,1.1,.65);site.add(beacon)
+  // Keep the same light count from orbit through touchdown. A hidden light
+  // changes every lit shader variant just as the ridge enters the frame.
+  const beacon=new T.PointLight(0xff692e,0,4)
+  parent.add(beacon)
   const shadow=live(site,new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x051322,transparent:true,opacity:.65,depthWrite:false}),0,.039,0,{rx:-pi/2})
   const drift=Array.from({length:32},()=>{
     const r=.04+rand()**3*.72
     const shard=live(site,new T.IcosahedronGeometry(r,0),rand()>.5?slab:0x85bbcf)
     return {shard,u:rand(),z:-5-rand()*16,rate:.12+rand()*.071}
   })
-  return {base,crew,shadow,trail:tidalStream(parent,base),update(h,t,y,x,depth){
+  return {base,crew,shadow,beacon,trail:tidalStream(parent,base),update(h,t,y,x,depth){
     iceRim(1-ease(depth,.46,.83),(1-remainingRadius(h.time))*1.48)
     site.visible=depth>.12
     if(!site.visible)return
     // Bring the ridge over the horizon before the camera can resolve it.
     site.position.y=-11*(1-ease(depth,.12,.48))
     crew.update(h,t)
+    site.updateMatrix()
+    base.updateMatrix()
+    beacon.position.set(4.74,1.1,.65).applyMatrix4(site.matrix).applyMatrix4(base.matrix)
     beacon.intensity=h.crew?.7:3.4+3*Math.sin(t*5)
     for(const {shard,u,z,rate} of drift){
       const k=(u+t*rate)%1

@@ -14,6 +14,24 @@ Open [the booth](http://127.0.0.1:8176/?booth) on the local server or append `?b
 4. Follow the illuminated arrows with A/D, the arrow keys or touch. Tap the brake once per prompt and release between taps. Only safe returns score.
 5. Retry with the same pilot and rocket, or return to the booth to switch missions. To change a selected model, open **Other missions → Rocket hangar**. **Next pilot** on the result screen and **New pilot** on the pad or while paused both start a fresh session. Escape or P pauses a flight. R resets the flight for the current pilot.
 
+### Operator dashboard
+
+Open [Operator](http://127.0.0.1:8176/?operator) alongside the booth on the same computer, browser profile, host and port. Alternatively, launch [the host booth](http://127.0.0.1:8176/?booth&host) and choose **Settings → Operator dashboard**. Use one player window. The dashboard runs without a network or WebGL. The host link is a convenience. Anyone using the same browser profile can view the report.
+
+- Each ignition counts as a flight. A checkpoint retry stays in the original flight. Campaign runs, attract mode and playback cannot start a session.
+- A session begins at the first booth input and appears in the report after launch. A handoff or page exit closes it. Open sessions are excluded from average duration. Use **Next pilot** between visitors.
+- **Safe landings** counts actual Earth touchdowns, including booster recoveries. A midair restart has no touchdown. The CSV separately reports mission completion, failure, abandonment and checkpoint retries.
+- **Replay rate** measures sessions with two or more launches. The replay view count measures distinct flights reviewed by their pilots. Watching an automatic highlight or leaderboard replay does not raise either figure.
+- Select the day of the session’s first launch to see hourly activity, mission popularity and turn timings. **Export CSV** saves one row per ignition. Times and dates are local. No names, flags, photos, persistent player identifiers or flight paths enter this report.
+
+The booth prunes reports older than seven calendar days on startup and day changes. If browser storage is blocked, keep the booth and dashboard open and export before closing. Existing leaderboard entries do not backfill sessions.
+
+### Graphics and reduced motion
+
+Open **Settings** in the game or the gear on the booth pad. **Auto** starts at High. Sustained frame drops lower the quality and consistent fast frames restore it. Choose **Low**, **Medium**, **High** or **Ultra** to lock a preset. Ultra is opt-in. The 3D resolution, contact shading and shadow refresh rate change independently of the HUD, physics, fuel and timer.
+
+**Reduce motion** steadies the menus, makes hangar changes immediate, skips the rollout and transit sequence, and reduces camera movement and shake. The operating system's reduced motion preference also enables it. The race clock still charges the full interstellar transit. Reverting the setting restores the previous camera preference.
+
 ### Race the previous pilot
 
 Finish one **Altitude Run**, then choose **Next pilot**. The next player can leave **Race ghost** on or switch it off at the pad. The ghost uses the last completed run from the previous pilot, including a crash. A restart midway through a flight does not replace it. Retrying as the same booth pilot keeps the same opponent. The standard campaign keeps a separate ghost of your last Altitude Run.
@@ -43,6 +61,14 @@ The report leaves unavailable readings blank or marks the missed event. On multi
 Start `node serve.mjs` once. On one computer, open [Booth](http://127.0.0.1:8176/?booth) and [Spectator](http://127.0.0.1:8176/?spectator) in separate windows of the **same browser profile**, using the same host and port. Put them side by side or move the spectator window to another monitor. Keep the player window focused for flight. The local server and both windows work without internet access.
 
 The read-only display follows the booth’s current mission, pilot and rocket. It shows fuel, the live altitude or mission time, the target and the top six daily places. The board changes only after a successful finish. The display can reopen mid-flight. It returns to standby when the booth closes. Live updates use BroadcastChannel, so use one player window and a modern browser with WebGL 2. Live flight positions stay in memory. The standard campaign keeps its own personal records.
+
+### Flight replay
+
+Choose **Replay** on a successful result in any mission. The timeline starts at ignition and includes checkpoint attempts. Drag to seek, use the arrow keys to skip five seconds, or press Space to pause and resume. Switch between **Cinematic**, **Onboard** and **Ground track**. The tracker follows the payload in transit and watches from the destination on final approach. Handoffs and the portal use the shared cinematic shot. **Touchdown**, **Docking** or **Nix landing** jumps to the final approach at quarter speed. Escape returns to the previous screen.
+
+In the booth, **Replay leading flight** opens the current daily winner from the mission leaderboard or the leading pilot’s details. Only newly recorded flights have replays. Each mission keeps one winning recording locally in IndexedDB, replaced when a new leader takes first place. If storage is unavailable it stays in memory for this session. The recording includes the rocket design, markings and flight state. It contains no certificate photo. Playback cannot submit scores or replace the ghost.
+
+The spectator window automatically shows a half-speed highlight when a new leader lands, docks or completes the rescue. The podium stays visible. Starting the next attempt interrupts the highlight. While watching a replay the player’s result timer is suspended. A paused or finished replay has the usual 90-second booth inactivity limit.
 
 ### Results and handoff
 
@@ -216,6 +242,8 @@ The supplied images in `assets/` appear on mission cards and flight certificates
 - Run `node test/flight-display.cjs` to check the fuel forecast, landing advice, rank changes and idle demonstration in offline Chrome, including keyboard and touch wake-up.
 - Run `node test/deluge.cjs` to check spray timing, cancellation and liftoff in a mission and at the booth. Set `CAPTURE=1` for day, night and portrait frames.
 - Run `node --test test/race-data.test.js` for per-tick replay and measurement checks. Run `node test/ghost.cjs` for an offline race, pause, retry, spectator display, report and handoff.
+- Run `node test/replay.cjs` to check the three replay cameras, slow motion, spectator highlight, score isolation and saved leaders across all five missions.
+- Run `node test/operator.cjs` to simulate two visitors, check a failed flight and recovery, switch presets and verify the CSV, phone layout and dashboard persistence.
 - Run `node test/booth.cjs` with Playwright Core and Chrome installed for offline booth checks. The test covers rocket selection, full and skipped transport, the original four missions, a failed retry, input during handoff, a touch launch, a page reload and the daily reset. Set `CAPTURE=1` to save screenshots in `test/screenshots/`.
 - Run `node --test test/standings.test.js` for daily ranking, tied flights, duplicates, retries, storage fallback and rollover. Run `node test/leaderboard.cjs` for the offline podium, pilot records, all seven rockets, live refresh and phone layouts. Test pilots live only in a temporary browser profile.
 - Run `node --test test/event.test.js` for lead messages, ranking gaps and timers. Run `node test/spectator.cjs` to reconnect during a flight and `node test/handoffs.cjs` for 20 offline handoffs, including a simulated date change. Both run in isolated Chrome pages serving the built HTML from disk with external requests blocked.

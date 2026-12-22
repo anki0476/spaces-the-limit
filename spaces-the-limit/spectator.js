@@ -119,14 +119,53 @@ function repaint(){
   standingsView(true)
   display()
 }
+// Keep the podium live. Only the left-hand instrument panel switches to
+// a 3D highlight, with a single renderer reused across record flights.
+let viewer,pending,loaded=false,expiry
+function stopHighlight(){
+  if(!pending)return
+  pending=null
+  clearTimeout(expiry)
+  if(!viewer)return
+  viewer.hidden=true
+  if(loaded)viewer.contentWindow.postMessage('stop',location.origin==='null'?'*':location.origin)
+}
+function showHighlight(){
+  if(!loaded||!pending)return
+  viewer.hidden=false
+  viewer.contentWindow.postMessage({highlight:pending},location.origin==='null'?'*':location.origin)
+}
+window.addEventListener('message',e=>{
+  if(!viewer||e.source!==viewer.contentWindow||e.origin!==location.origin)return
+  if(e.data==='highlightReady'){loaded=true;showHighlight()}
+  if(e.data==='highlightEnded')stopHighlight()
+})
+function highlight(tape){
+  stopHighlight()
+  pending=tape
+  expiry=setTimeout(stopHighlight,22000)
+  if(!viewer){
+    viewer=document.createElement('iframe')
+    viewer.id='recordReplay'
+    viewer.title='New record flight replay'
+    viewer.tabIndex=-1
+    viewer.hidden=true
+    viewer.src='?screenReplay'
+    $('feature').append(viewer)
+  }
+  showHighlight()
+}
 function disconnect(){
+  stopHighlight()
   frame=liveBoard=null
   refresh()
 }
 if(channel){
   channel.onmessage=({data})=>{
     if(data==='offline'){disconnect();return}
+    if(data?.highlight){highlight(data.highlight);return}
     if(!data?.pilot)return
+    if(pending&&(data.stage!=='done'||data.mission!==pending.mission||data.pilot.name!==pending.design.name))stopHighlight()
     lastSeen=performance.now()
     frame=data
     if(data.board)liveBoard=data.board

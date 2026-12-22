@@ -4,19 +4,21 @@ export const channelName='spaces-the-limit.booth.live.v1'
 export function broadcast(getPilot,getScores,getChallenge){
   if(!window.BroadcastChannel)return ()=>{}
   const channel=new BroadcastChannel(channelName)
-  let state,previous='',next=0,previousBoard
+  let state,previous,next=0,previousBoard
   function send(force=false){
     if(!state)return
     const {s,paused,count,plan}=state
     const pilot=getPilot()
     const stage=paused?'paused':count?'countdown':s.phase
-    const showLimit=plan?.showLimit&&!paused
+    const showLimit=!!plan?.showLimit&&!paused
     const cutoffLost=!!(showLimit&&plan.cutoffLost)
     const drive=s.horizon?.stage==='ready'&&!s.horizon.arrived?s.horizon.drivePhase:null
-    const change=[stage,s.horizon?.stage,drive,s.mission,pilot.id,pilot.name,pilot.country,pilot.model,showLimit,cutoffLost].join('/')
     const now=performance.now()
-    if(!force&&change===previous&&now<next)return
-    previous=change
+    // Compare the last transmission directly. Most frames need no packet.
+    if(!force&&previous&&now<next&&previous.pilot===pilot&&previous.stage===stage&&
+       previous.rescue===s.horizon?.stage&&previous.drive===drive&&previous.mission===s.mission&&
+       previous.showLimit===showLimit&&previous.cutoffLost===cutoffLost)return
+    previous={pilot,stage,rescue:s.horizon?.stage,drive,mission:s.mission,showLimit,cutoffLost}
     next=now+(['ready','paused','done'].includes(stage)?1000:100)
     const board=getScores(s.mission)
     const packet={pilot,stage,mission:s.mission,success:s.success,result:s.result,challenge:getChallenge(),ghost:state.ghost,

@@ -1,18 +1,19 @@
 // Nix is falling around Vesper. In its local frame we feel surface gravity
 // plus a changing tidal pull. Distances and forces are compressed for play.
+import {DOUBLE_TAP,isDoubleTap} from './jump-drive.js'
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n))
 const smooth=t=>t*t*(3-2*t)
 const BELTS=[[.23,.44],[.48,-.45],[.72,.38]]
 const GAP=.30, APPROACH=16, HEIGHT=72, CLEAR=500, LIFT=11.6
 const THRUST=8.1, FLOW=3.85, SUPPORT=4.4, CONTACT=4, DRIFT=2.7
 const ENTRY=5.4, BOARD=5.6
-const DOUBLE_TAP=.35, BOOST=2, MULTIPLIER=1.8
+const BOOST=2, MULTIPLIER=1.8
 // Only distinct presses count. Keep the first ignition alive while the
 // pilot lifts their finger between taps on the pad.
 export function escapePress(h,now){
   if(!h.crew||h.nitroUsed||!h.fuel||!(h.stage==='escape'||h.stage==='deck'&&h.armed))return
   if(h.stage==='deck')h.ignition=DOUBLE_TAP
-  if(now-h.lastPress<=DOUBLE_TAP){
+  if(isDoubleTap(h.lastPress,now)){
     h.nitroUsed=true
     h.nitro=BOOST
   }

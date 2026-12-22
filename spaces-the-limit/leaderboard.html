@@ -14,6 +14,7 @@
     <section id="lbScroll" aria-label="Today’s standings">
       <div id="lbStage" aria-label="Podium"></div>
       <div id="lbInvite"></div>
+      <button id="lbWatch" hidden aria-haspopup="dialog">▶ Replay leading flight</button>
       <div id="lbField">
         <div class="lbGrid lbCols" aria-hidden="true">
           <span>Rank</span><span>Pilot</span><span>Rocket</span><span id="lbColA">Pad error</span><span id="lbColB">Touchdown</span><span id="lbColScore">Altitude</span>
@@ -33,6 +34,7 @@
         <div class="lbMetric" id="lbMetricLabel">Best safe altitude</div>
         <div id="lbAltitude"></div>
         <dl id="lbStats"></dl>
+        <button id="lbReplay" hidden aria-haspopup="dialog">▶ Replay leading flight</button>
         <div id="proDesk" hidden>
           <div id="proNow" role="status"></div>
           <label><input type="checkbox" id="proVerified"> I verified this pro’s flight and have permission to display it.</label>

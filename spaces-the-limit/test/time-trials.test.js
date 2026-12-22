@@ -30,6 +30,16 @@ function run(mission,{release,tilt,edge,miss}={},s=F.make(mission)){
   return s
 }
 for(const mission of [2,3,4]){
+  test(F.names[mission]+' ranks separate pilot IDs on the same hundredth and ignores duplicate flight IDs',async()=>{
+    const {createStandings}=await ranks
+    const b=createStandings({mission,store:null}),s=run(mission)
+    const add=(id,time,key)=>b.finish({...s,time},{...player,id},'01',key)
+    assert.ok(add('a',75.001,'first'))
+    assert.ok(add('b',75.004,'second'))
+    assert.ok(!add('c',70,'first'))
+    assert.ok(add('c',75.006,'third'))
+    assert.deepEqual(b.read().rows.map(r=>[r.rank,r.time]),[[1,75],[1,75],[3,75.01]])
+  })
   test(F.names[mission]+' rewards tilt, manual separation and centered gates in actual flight time',()=>{
     const clean=run(mission)
     assert.ok(clean.success)

@@ -55,6 +55,9 @@ if(require.main===module){
     assert.deepEqual(rows.map(r=>[r.rank,r.name,r.time]),[[1,'NOVA',104.79],[2,'LEO',108.13]])
     assert.equal(rows[1].fuel,horizon.fuel)
     assert.equal(rows[1].retries,1)
+    assert.ok(!board.finish({...s,time:83},{...pilot,id:'p3'},'04','b'))
+    assert.ok(board.finish({...s,time:104.794},{...pilot,id:'p3'},'04','c'))
+    assert.deepEqual(createStandings({mission:5,store}).read().rows.map(r=>r.rank),[1,1,3])
   })
   test('coasting past the pickup window loses Mira and retries the approach',()=>{
     const h=fly(h=>({...horizonPilot(h),burn:h.stage==='ready'}),reached('lost'))

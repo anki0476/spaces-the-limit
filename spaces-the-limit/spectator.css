@@ -20,6 +20,7 @@ body{height:100dvh;overflow:auto;background:#040e20}
 [data-state=idle] #signal{color:#a6bed6}
 .studio main{display:grid;grid-template-columns:48% 52%;align-items:center}
 #feature{position:relative;display:flex;align-items:center;min-width:0;height:100%;padding:0 0 10vh 2%}
+#recordReplay{position:absolute;z-index:4;inset:2% 2% 2% 0;width:98%;height:96%;border:1px solid #a4ffec63;border-radius:16px;pointer-events:none}
 .instrument{z-index:1;width:62%}
 .instrument h2{justify-content:flex-start;gap:.42em;font:900 2.28em/1.15 var(--mono);letter-spacing:-.04em;margin:.23em 0 .08em}
 #pilotName{overflow-wrap:anywhere}

@@ -100,7 +100,7 @@ function schematic(vehicle,id){
 }
 
 export function createBench(onInspect){
-  const area=$('bayViewport'),still=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const area=$('bayViewport')
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
   const surface=renderer.domElement
   area.append(surface)
@@ -164,7 +164,7 @@ export function createBench(onInspect){
   }
   function choose(style){
     mount(style.id);current.paint(style)
-    reset();zoom=1;upright=unfold=spread=0;entry=still?1:0;stamp=0
+    reset();zoom=1;upright=unfold=spread=0;entry=Scene.graphics.reduced?1:0;stamp=0
   }
   function paint(style){
     current.paint(style)
@@ -186,6 +186,7 @@ export function createBench(onInspect){
     }
   }
   function render(now){
+    const still=Scene.graphics.reduced
     if(!current)return
     const w=area.clientWidth,h=area.clientHeight
     if(w<1||h<1)return

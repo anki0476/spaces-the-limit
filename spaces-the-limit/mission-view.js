@@ -7,7 +7,7 @@ import {singularity} from 'singularity'
 
 // Use the flight meshes and the existing WebGL canvas. Only the orbital poses
 // belong to the menu, so looking around never moves a paused spacecraft.
-export function missionView(camera,render,still){
+export function missionView(camera,render){
   const scene=new T.Scene(),sky=firmament(scene)
   const globes=new Map()
   const sun=new T.DirectionalLight(0xffecd0,3.85)
@@ -39,7 +39,7 @@ export function missionView(camera,render,still){
     sky(0,0)
   }
 
-  function draw(target,dt,dirty){
+  function draw(target,dt,dirty,still=false){
     if(dirty||target!==site)frame()
     if(site!==target){
       site=target

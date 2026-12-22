@@ -27,6 +27,28 @@ function fly(m,seconds,s=make(m)){
 test('ready stays inert without thrust',()=>{
  const s=make();step(s,false,1);assert.deepEqual(s,make())
 })
+for(const [mission,body] of [[1,'earth'],[2,'mars'],[3,'iss'],[4,'moon']]){
+ test(body+' checks pad position and lateral speed at first contact',()=>{
+  const {limit,drift}=Flight.planets[body]
+  // Contact ~1 ms into an 8.33 ms step. The vehicle crosses the edge
+  // ~4 ms into the step, after it has already touched the surface.
+  for(const sign of [-1,1]){
+   for(const outward of [-1,1]){
+    const s={...make(mission),body,phase:'return',peak:220,h:.00025,vy:-.25,
+     x:sign*(limit-outward*.001),vx:sign*outward*.25}
+    step(s,false,0)
+    assert.equal(s.success,outward===1,JSON.stringify(s))
+    assert.ok(Math.abs(Math.abs(s.x)-(limit-outward*.00075))<.00005)
+   }
+   const margin={earth:.05,mars:.02,moon:.01,iss:.004}[body]
+   const s={...make(mission),body,phase:'return',peak:220,h:.00025,vy:-.25,
+    x:0,vx:sign*(drift-margin)}
+   step(s,false,sign)
+   assert.equal(s.success,true)
+   assert.ok(Math.abs(s.vx)<drift)
+  }
+ })
+}
 test('altitude and wind increase with burn duration',()=>{
  const low=fly(1,2.6).s,high=fly(1,4.5).s
  assert.ok(low.success&&high.success)

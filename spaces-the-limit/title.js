@@ -2,7 +2,7 @@ import * as T from 'three'
 import {cirrus} from 'foothills'
 // An evening sky dome over the same pad, train loop, booster and gantry
 // used during play. Booth transport shares the sky and light on the pad.
-export function titleView({world,camera,art,renderer,render,light,still}){
+export function titleView({world,camera,art,renderer,render,light}){
   const material=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{clock:{value:0},sunward:{value:new T.Vector3()},dusk:{value:0}},
@@ -40,7 +40,7 @@ export function titleView({world,camera,art,renderer,render,light,still}){
   const ink=new T.Vector3(),normal=new T.Vector3(),side=new T.Vector3()
   const {lerp,smootherstep}=T.MathUtils
   let time=0,on=false,zoom=0
-  function draw(dt,dark,booth=false,inspect=false,countdown=0){
+  function draw(dt,dark,booth=false,inspect=false,countdown=0,still=false){
     if(!still)time+=dt
     art.pose({delugeTime:countdown-3},time)
     const a=camera.aspect,tall=a<.97

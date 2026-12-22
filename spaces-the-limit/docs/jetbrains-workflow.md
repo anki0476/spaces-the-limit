@@ -2,6 +2,36 @@
 
 Commit identifiers and the `pre-booth` tag below refer to the original development history. A source ZIP contains just the current files. You can rebuild the game and verify the packaged HTML directly with `node --test test/build.test.js` from the game folder.
 
+## Five missions · Reviewing close calls
+
+With 133 checks passing, I asked Junie in WebStorm to review all five missions independently. It read 16 files and ran eight searches. The request limited Junie to reading the game sources. Codex wrote the tests, implemented the fixes and ran the browser profiles. The profiler file visible in WebStorm’s change summary was a concurrent Codex edit.
+
+| Before | After |
+| --- | --- |
+| [WebStorm run with 133 passes](showcase/audit-baseline.jpg) | [WebStorm run with 141 passes and no failures or skips](showcase/audit-after.jpg) |
+| [Junie’s timing and contact findings](showcase/audit-findings.jpg) | [Junie’s ranking and rendering review](showcase/audit-review.jpg) |
+
+### Which findings held up?
+
+- **Earth, Mars, ISS and Moon.** A craft about 1 ms from contact could be credited with the full 8.33 ms of sideways motion. Four [edge tests](../test/flight.test.js) failed on the original build. The revised integrator uses the vertical crossing time for lateral velocity and position. The tests cover both edges, both directions and a final steering impulse.
+- **Event Horizon.** A [browser test](../test/horizon-browser.cjs) repeated the same loss with both camera settings. Half a second later only the player without cinematics could retry. Now both can act after the same 0.45 s delay. The failure shot keeps playing until input and the clock carries through the retry. The successful finish celebration still plays after scoring.
+- **Leaderboard.** Junie questioned a matched pro altitude that earned first place. The [published challenge](../README.md#beat-the-pro) requires a greater altitude, while daily ranks use landing precision to break ties. I kept that distinction and added a [spectator test](../test/event.test.js). [Time trials](../test/time-trials.test.js) and [rescue results](../test/horizon.test.js) also check duplicate flight IDs, identical names and shared ranks at displayed precision.
+- **First-use stalls.** Junie identified scenes built on first draw. The [offline profile](performance.md#first-use-cost-from-the-pad-to-vesper) measures that cost and the tradeoffs of preparing them earlier.
+
+### Timing limits
+
+The race measures simulated flight time. A browser gap of one second advances both the simulation and its clock by at most 100 ms. I retained that cap so a stalled screen cannot send a pilot through the landing window with no chance to respond. This can make a slow machine run in slow motion. Compare scores on the same booth hardware. Nitro still uses the latest simulated meter value for the shift.
+
+After the [audio startup check](performance.md#first-touch-and-audio-startup), I repeated the [WebStorm run on the final package](showcase/audit-final.jpg). All 141 tests passed. The separate Chrome scenarios exercise touch input, scoring and graphics outside the Node suite.
+
+## Event Horizon · Reviewing Nitro timing with Junie
+
+Codex ran **All game tests** in WebStorm and verified 133 passes with no failures or skips after the initial boundary fix. Junie, using GPT-6.1 Terra through JetBrains AI Ultimate in WebStorm, then reviewed the timing logic in read-only mode. Codex wrote the changes and ran the follow-up tests.
+
+Junie flagged both rounding and input dispatch delays. A [Chrome regression test](../test/horizon-browser.cjs) supplies key presses at 1,000, 1,351 and 1,701 ms, with handler times of 1,100, 1,352 and 1,801 ms. The first pair incorrectly triggered ignition before the fix. The game now ignores the 351 ms pair and accepts the next 350 ms pair. Keyboard and pointer handlers pass the input event timestamp to the same comparison.
+
+The [timing tests](../test/jump-drive.test.js) check four intervals at nine starting times for ignition, the red shift and the escape boost. The final command-line run of `node test/all.cjs` passed all 133 tests. The shift still checks the meter at the most recent simulation tick, so a stalled frame can affect what the player sees. The [escape profile](performance.md#event-horizon-escape-cost) checks another concern from the review.
+
 ## 20 December 2026 · Investigating a one-tick fuel warning
 
 The tank and the landing estimate could both show 26% just as the game started warning the pilot. To distinguish a prediction error from rounding, Codex ran [Inspect landing reserve](../test/reserve-trace.cjs) in the WebStorm 2026.3.2 Node.js debugger. The script holds thrust up to the last tick that covers the recommended landing cost and advances one additional tick. It uses the same [flight integrator](../physics.js) as the game.

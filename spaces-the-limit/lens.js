@@ -15,7 +15,7 @@ export function lens(renderer,camera,samples=4) {
     uniforms:{
       space:{value:0},beauty:{value:hdr.texture},zBuffer:{value:hdr.depthTexture},focus:{value:20},
       size:{value:new T.Vector2()},nearFar:{value:new T.Vector2(camera.near,camera.far)},
-      fov:{value:1},nearFalloff:{value:1}
+      fov:{value:1},nearFalloff:{value:1},contact:{value:16}
     },
     vertexShader:`
       varying vec2 vUv;
@@ -25,6 +25,7 @@ export function lens(renderer,camera,samples=4) {
       varying vec2 vUv;
       uniform sampler2D beauty;
       uniform float space;
+      uniform int contact;
       uniform highp sampler2D zBuffer;
       uniform float focus, fov, nearFalloff;
       uniform vec2 size,nearFar;
@@ -44,14 +45,15 @@ export function lens(renderer,camera,samples=4) {
         vec2 rot=vec2(.84,.54);
         float amount=0.;
         for(int i=0;i<16;i++) {
-          float s=(float(i)+.6)/16.;
+          if(i>=contact)break;
+          float s=(float(i)+.6)/float(contact);
           vec2 offset=rot*(.018+s*s*.91)*size.y/(-p.z*fov)/size;
           vec3 delta=pos(uv+offset)-p;
           float dist=length(delta)+.002;
           amount+=max(dot(n,delta)/dist-.095,0.)*(1.-smoothstep(.08,.96,dist));
           rot=mat2(-.737,.675,-.675,-.737)*rot;
         }
-        return clamp(amount*.218,0.,.53);
+        return clamp(amount*.218*(16./float(contact)),0.,.53);
       }
       void main() {
         vec3 p=pos(vUv);
@@ -61,7 +63,7 @@ export function lens(renderer,camera,samples=4) {
         float tilt=smoothstep(.307,.536,abs(vUv.y-.503));
         float level=clamp(tilt*.91+1.42*farBlur+1.64*nearBlur+log2(max(1.,size.y/1000.))*(.28+.54*farBlur),.0,1.94);
         vec3 c=textureLod(beauty,vUv,level*(1.-.91*space)).rgb;
-        float shade=contactShade(vUv,p)*(1.-farBlur*.94);
+        float shade=contact>0?contactShade(vUv,p)*(1.-farBlur*.94):0.;
         c*=1.-shade*vec3(.98,1.15,.92);
         vec3 haze=max(textureLod(beauty,vUv,3.4).rgb-.52,0.)*.194+
                   max(textureLod(beauty,vUv,4.6).rgb-.435,0.)*.208+
@@ -86,7 +88,7 @@ export function lens(renderer,camera,samples=4) {
   })
   const pass=new T.Mesh(new T.PlaneGeometry(2,2),shader)
   pass.frustumCulled=false
-  return (scene,focus,nearFalloff=1,space=false)=>{
+  function render(scene,focus,nearFalloff=1,space=false){
     const u=shader.uniforms
     renderer.getDrawingBufferSize(u.size.value)
     hdr.setSize(u.size.value.x,u.size.value.y)
@@ -100,4 +102,17 @@ export function lens(renderer,camera,samples=4) {
     renderer.setRenderTarget(null)
     renderer.render(pass,camera)
   }
+  // Queue shader links for this exact colour space without drawing a frame.
+  // Avoid polling disposed materials when a pilot switches rockets.
+  if(renderer.extensions.has('KHR_parallel_shader_compile')){
+    render.prepare=scene=>{
+      const previous=renderer.getRenderTarget()
+      try{
+        renderer.setRenderTarget(hdr)
+        renderer.compile(scene,camera)
+      }finally{renderer.setRenderTarget(previous)}
+    }
+  }
+  render.contact=count=>{shader.uniforms.contact.value=count}
+  return render
 }
