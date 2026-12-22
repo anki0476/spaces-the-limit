@@ -66,7 +66,9 @@ These are the first sampled runs in fresh, offline headless browser sessions on 
 
 Chrome's second launch averaged 51.1 FPS before and 57.0 FPS after. First-run separation still took up to 166.5 ms per frame in the revised build. A separate instrumented run also showed a slow first ascent draw of 871 ms after the change. The length of this stall varies with compilation, caching and system load. These short samples show a promising first-launch result on one computer. They cannot predict a visitor's frame rate on another device. The modified build was measured in Chrome only.
 
-## Repeat on another computer
+## Optional cross-device benchmark
+
+Deferred until a second machine is available. The measurements above describe a single laptop, including runs with different rendering presets.
 
 Open the game folder in WebStorm. Run **Profile flight guidance** and **All game tests**. For the browser check, make Chrome and `playwright-core` available on that computer. Run the following from the game folder.
 

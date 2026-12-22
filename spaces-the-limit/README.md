@@ -78,7 +78,7 @@ Abandoned setup, leaderboard, pause and booster handoff screens reset after 90 s
 
 If the browser loses its 3D graphics context during flight, the game pauses. Wait for the image to return, then resume with **P** or the on-screen control. The ordinary booth pause timeout still applies.
 
-After 30 seconds on a fresh, untouched booth pad, a 45-second loop begins. The first seven seconds feature today's leading rocket and record, or the 100 km opening target if there is no record. A one-second close-up shows the pad water jets before ignition. The next 37 seconds follow a rocket marked **PINE RIDGE** through launch, satellite deployment, atmospheric reentry and booster recovery. This silent 3D preview runs independently of player flights, ghost recordings, scores and the spectator display.
+After 30 seconds on a fresh, untouched booth pad, a 60-second loop begins. The first seven seconds feature today's leading rocket and record, or the 100 km opening target if there is no record. A one-second close-up shows the pad water jets before ignition. The next 37 seconds follow a rocket marked **PINE RIDGE** through launch, satellite deployment, atmospheric reentry and booster recovery. The last 15 seconds show the Event Horizon jump, the approach to Vesper, Mira's rescue on Nix and the nitro escape. This silent 3D preview runs independently of player flights, ghost recordings, scores and the spectator display.
 
 Reduced motion or disabling **Rollout & flight cameras** keeps the invitation on the pad. Tap the screen or press Space at any point to return to setup. That first input wakes the booth without starting a launch.
 

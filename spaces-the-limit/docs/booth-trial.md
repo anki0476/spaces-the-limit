@@ -91,7 +91,7 @@ A lower retry kept the earlier rank while printing its own lower peak and new fl
 
 Open the [operator dashboard](http://127.0.0.1:8176/?operator) in the same browser profile as the booth. Use **Next pilot** after each turn. The session log and CSV give the attempt number of the first safe Earth return, flight count and turn duration from first input. The CSV also distinguishes a replay view from another launch. Measure any hesitation **before the first input** separately. Add it to the recorded time to ignition when comparing against the ten-second target. Record unaided launches and questions yourself. Automated test flights are excluded from the table below.
 
-**Pending.** Use a fresh browser profile for the trial. Load both views, then leave the player window focused. Show each newcomer the same pad. Give just one prompt.
+**Deferred.** No participant data has been collected. For a future trial, use a fresh browser profile. Load both views, then leave the player window focused. Show each newcomer the same pad. Give just one prompt.
 
 > How high can you go and still make it home?
 

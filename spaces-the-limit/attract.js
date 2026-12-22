@@ -1,7 +1,7 @@
 // Film an isolated payload launch through booster recovery. The same
 // production cameras follow the stage, satellite and booster as in play.
 // No input, scoring, ghost, sound or spectator paths run for this flight.
-const invitation=8,flightDuration=37
+const invitation=8,flightDuration=37,rescueDuration=15
 const showcase={id:'00',name:'PINE RIDGE',country:''}
 export function demonstration(sim){
   const s=sim.make(2),pad={...s},frames=[]
@@ -61,11 +61,73 @@ export function demonstration(sim){
   }
 }
 
+// Drive a private copy of the rescue, including both nitro shifts. Record at
+// the idle frame rate once, so a slow frame or resize can seek to any shot.
+export function rescuePreview(api,dt){
+  const h=api.create(),fps=30,steps=Math.round(1/(fps*dt))
+  const frames=[],start={}
+  let pressed=false
+  for(let i=0;i<fps*90;i++){
+    if(h.stage==='lost')return null
+    start[h.stage]??=frames.length
+    frames.push({...h})
+    if(h.stage==='won'&&h.stageTime>=3.5)break
+    const lead=h.target-h.x-.14*h.vx
+    let steer=Math.abs(lead)>.063?Math.sign(lead):0
+    let burn=h.stage==='approach'||h.stage==='escape'
+    if(h.stage==='ready'){
+      const t=h.driveAge-(h.drivePhase==='purple'?1.70:0)
+      const tap=h.drivePhase!=='red'&&((t>=.1&&t<.17)||(t>=.24&&t<.31))
+      if(tap&&!pressed)api.drivePress(h,i/fps)
+      pressed=tap
+    }else if(h.stage==='landing'){
+      const drift=h.offset+.65*h.drift,v=-h.vy
+      steer=Math.abs(drift)>1.25?-Math.sign(drift):0
+      burn=v>3.1&&h.alt<=(v*v-5)/15.5+.16*v+.18
+    }else if(h.stage==='deck'||h.stage==='escape'){
+      const elapsed=h.time-h.deckTime
+      burn=h.armed&&(elapsed<.067||elapsed>=.14)
+      if(burn&&!pressed)api.escapePress(h,i/fps)
+      pressed=burn
+    }
+    for(let j=0;j<steps;j++)api.step(h,burn,steer,dt)
+  }
+  if(h.stage!=='won')return null
+  const {jump,approach,landing,boarding,deck,escape,won}=start
+  // Keep the portal exit continuous, then cut on the debris pass, landing
+  // flare, hatch closure and escape burn. Cut times are in reel seconds.
+  const cuts=[
+    [2.6,jump+fps,approach-2*fps,'Open the portal'],
+    [5.2,approach-2*fps,approach+fps,'Vesper approach'],
+    [7.2,approach+9*fps,approach+13*fps,'Through the debris'],
+    [9.3,Math.max(landing,boarding-3*fps),boarding,'Land on Nix'],
+    [11.7,boarding,deck,'Rescue Mira'],
+    [13.7,escape,escape+2*fps,'Nitro escape'],
+    [rescueDuration,won+fps,frames.length-1,'Crew rescued']
+  ]
+  // The engine tracks camera drift by craft identity. Keep one object for
+  // the whole flight, including when advancing between cuts.
+  let craft,last=Infinity
+  return time=>{
+    if(time<last)craft={}
+    last=time
+    let previous=0
+    for(const [end,a,b,label] of cuts){
+      if(time<end){
+        const u=(time-previous)/(end-previous)
+        Object.assign(craft,frames[Math.round(a+(b-a)*u)])
+        return {label,state:{mission:5,phase:'rescue',horizon:craft,preview:true}}
+      }
+      previous=end
+    }
+  }
+}
+
 export function attractMode(ship,renderer,scores,format,badge){
   const $=id=>document.getElementById(id)
   const app=$('app'),overlay=$('attract')
   const still=()=>Scene.graphics.reduced||!Scene.cinematics
-  let idleSince=null,started=null,lastDraw=0,checkAt=0,reel,original,board,shown
+  let idleSince=null,started=null,lastDraw=0,checkAt=0,reel,rescue,original,board,shown
   function fit(design){
     ship.fit(design)
     renderer.shadowMap.needsUpdate=true
@@ -120,21 +182,33 @@ export function attractMode(ship,renderer,scores,format,badge){
       if(scores.read()!==board)record()
       checkAt=now+1000
     }
-    const seconds=(now-started)/1000%(invitation+flightDuration)
+    const end=invitation+flightDuration
+    const seconds=(now-started)/1000%(end+rescueDuration)
     // Use the last second before ignition for the deck close-up.
     const moving=seconds>=invitation-1&&!still()
-    if(moving&&reel===undefined)reel=demonstration(Flight)
+    if(moving&&reel===undefined){
+      reel=demonstration(Flight)
+      rescue=rescuePreview(Scene.horizon,Flight.DT)
+    }
     const demo=moving&&reel
-    const shot=demo?'flight':'pad'
+    const deep=demo&&rescue&&seconds>=end
+    const shot=deep?'rescue':demo?'flight':'pad'
     if(shown!==shot){
       shown=shot
-      overlay.dataset.shot=shot
-      const leader=board.rows[0]
-      const champion=leader&&leader.score===board.target
-      fit(!demo&&champion?{id:leader.model,name:leader.name,country:leader.country}:showcase)
+      overlay.dataset.shot=demo?'flight':'pad'
+      $('reelTag').textContent=deep?'Event Horizon':'Flight preview'
+      if(deep){
+        $('camera').textContent=''
+        app.classList.remove('filming','onboard')
+      }else{
+        const leader=board.rows[0]
+        const champion=leader&&leader.score===board.target
+        fit(!demo&&champion?{id:leader.model,name:leader.name,country:leader.country}:showcase)
+      }
+      if(demo)Scene.prepareFlight(5,true)
     }else if(now-lastDraw<1000/30)return true
     if(demo){
-      const {label,state,countdown}=reel(seconds-invitation)
+      const {label,state,countdown}=deep?rescue(seconds-end):reel(seconds-invitation)
       if($('reelAction').textContent!==label)$('reelAction').textContent=label
       Scene.draw(state,Math.min(.1,(now-lastDraw)/1000),true,countdown)
     }else Scene.title(ms)

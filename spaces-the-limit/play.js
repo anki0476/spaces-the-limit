@@ -130,7 +130,7 @@ export function play({renderer,camera,world,art,light,render,dark}){
   // Queue upcoming shaders once during setup, never wait for them to finish.
   // Direct starts and devices without parallel linking retain lazy drawing.
   const prepared=new Set()
-  function prepareFlight(mission){
+  function prepareFlight(mission,previewOnly=false){
     function schedule(key,build){
       if(prepared.has(key))return
       prepared.add(key)
@@ -142,7 +142,7 @@ export function play({renderer,camera,world,art,light,render,dark}){
     }
     schedule('earth',()=>{prepareExit();return world})
     if(mission===5&&render.prepare)schedule('rescue',horizon.prepare)
-    if(mission>1&&render.prepare){
+    if(mission>1&&!previewOnly&&render.prepare){
       // Missions 2–4 cast a directional shadow in orbit. Vesper does not.
       const shadow=mission!==5
       schedule(shadow?'transfer':'vesper',()=>handoffPreview(world,destination('space'),shadow))
@@ -163,7 +163,10 @@ export function play({renderer,camera,world,art,light,render,dark}){
       opening.leave(night)
       preview??=missionView(camera,render)
       preview.draw(site,dt,dirty,still)
-    }else opening.draw(dt,dark,!!booth,inspect,countdown,still)
+    }else{
+      camera.far=360
+      opening.draw(dt,dark,!!booth,inspect,countdown,still)
+    }
     lastInspect=inspect
     lastSite=site
     lastTitle=ms;dirty=false
@@ -281,8 +284,8 @@ export function play({renderer,camera,world,art,light,render,dark}){
       opening.leave(night)
       exitFlight?.leave(night)
       race.hide()
-      showEngines({...s,power:s.horizon.power||+s.horizon.burn,rcs:s.horizon.steer},art.ship,null,0,false)
-      horizon.draw(s.horizon,dt,Scene.cinematics&&!still,replayView)
+      if(!s.preview)showEngines({...s,power:s.horizon.power||+s.horizon.burn,rcs:s.horizon.steer},art.ship,null,0,false)
+      horizon.draw(s.horizon,dt,Scene.cinematics&&!still,replayView,s.preview)
       $('status').hidden=true
       document.body.dataset.ready='yes'
       dirty=false

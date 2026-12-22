@@ -243,7 +243,7 @@ export function makeHorizon(camera,render,ctx){
     }
     return scene
   }
-  function draw(h,dt,motion,replayView){
+  function draw(h,dt,motion,replayView,preview=false){
     prepare()
     if(flight!==h){age=0;flight=h}
     age+=dt
@@ -306,7 +306,8 @@ export function makeHorizon(camera,render,ctx){
       camera.updateMatrixWorld()
     }
     try{render(scene,range,0,1)}finally{if(amp)camera.clearViewOffset()}
-    overlay(ctx,h)
+    if(preview)ctx.clearRect(0,0,innerWidth,innerHeight)
+    else overlay(ctx,h)
   }
   function badge(cover){
     cover.classList.add('horizonIcon')

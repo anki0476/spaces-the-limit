@@ -119,6 +119,12 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
   await p.evaluate(()=>{
     const fill=CanvasRenderingContext2D.prototype.fillText
     window.ink=[]
+    const render=Scene.horizon.draw
+    window.rescueCuts=[]
+    Scene.horizon.draw=(h,...args)=>{
+      window.rescueCuts.push([h.stage,h.crew,h.nitro>0])
+      return render(h,...args)
+    }
     CanvasRenderingContext2D.prototype.fillText=function(...args){
       window.ink.push(args[0])
       return fill.apply(this,args)
@@ -132,15 +138,18 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
     [18400,'Satellite','Aft cam'],[20400,'Satellite','Deployment'],
     [22100,'Atmospheric',''],[23800,'Atmospheric','Reentry chase'],[26700,'Through','Reentry chase'],
     [29900,'Engine','Pad tracker'],[31700,'Onboard','Onboard'],[35700,'Brake',''],
-    [40000,'Booster','Landing'],[42000,'Booster','Callsign'],[44200,'Booster','Pine Ridge']
+    [40000,'Booster','Landing'],[42000,'Booster','Callsign'],[44200,'Booster','Pine Ridge'],
+    [45900,'Open the portal',''],[48500,'Vesper approach',''],[51300,'Through the debris',''],
+    [53800,'Land on Nix',''],[55600,'Rescue Mira',''],[57700,'Nitro escape',''],[59600,'Crew rescued','']
   ]){
     await draw('reel-'+t,t-previous)
     previous=t
-    assert((await text('reelAction')).startsWith(label))
+    assert((await text('reelAction')).startsWith(label),t+' expected '+label+' got '+await text('reelAction'))
+    assert.equal(await text('reelTag'),t>=45000?'Event Horizon':'Flight preview')
     const camera=await text('camera')
     assert(cam?camera.includes(cam):camera==='',t+' expected '+cam+' got '+camera)
     assert(await p.evaluate(()=>flight.phase==='ready'&&!flight.time&&flight.fuel===flight.cap))
-    if(t===20400||t===42000){
+    if(t===20400||t===42000||t===48500||t===55600){
       await resize(390,844)
       await draw('reel-mobile-'+t,1)
       previous++
@@ -149,11 +158,26 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
     assert.deepEqual(await rows(),board)
   }
   const ink=await p.evaluate(()=>window.ink.join(' '))
+  const cuts=await p.evaluate(()=>window.rescueCuts)
+  assert.deepEqual([...new Set(cuts.map(c=>c[0]))],['jump','approach','landing','boarding','escape','won'])
+  assert(cuts.some(([stage,crew,nitro])=>stage==='escape'&&crew&&nitro))
   assert.match(ink,/PINE RIDGE/)
   assert(!ink.includes('DEMO'))
-  await draw('reel-loop',45100-previous)
+  await draw('reel-loop',60100-previous)
   assert.equal(await p.getAttribute('#attract','data-shot'),'pad')
   assert.equal(await text('reelName'),'COMET')
+  // Wake from the rescue itself before returning to the detached stage on
+  // another loop. A single Space press must not choose or launch anything.
+  await draw('reel-rescue-wake',55500)
+  assert.equal(await text('reelAction'),'Rescue Mira')
+  await p.keyboard.press('Space')
+  await frame()
+  assert(await visible('boothPad')&&!await visible('attract'))
+  assert.equal(await p.inputValue('#callsign'),pilot)
+  assert(await p.evaluate(()=>flight.mission===1&&flight.phase==='ready'&&!flight.horizon&&!flight.time&&flight.fuel===flight.cap))
+  assert.deepEqual(await rows(),board)
+  assert.equal(await ghost(),tape)
+  await draw('reel-repeat',30100)
   // Wake while the upper stage is detached and ensure the pilot starts intact.
   await draw('reel-wake',20000)
   assert.match(await text('camera'),/Deployment/)
