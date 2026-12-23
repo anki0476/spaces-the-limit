@@ -17,13 +17,15 @@ function musicCue(s,menu,countdown,rollout){
     case 'return':return s.body==='iss'?'dock':'final'
     case 'recovered':return 'landing'
     case 'done':return s.success?'landing':'loss'
-    case 'rescue':return ({jump:'jump',landing:'final',boarding:'dock',deck:'dock',escape:'launch'})[s.horizon?.stage]||'horizon'
+    case 'rescue':return ({jump:'jump',landing:'final',boarding:'dock',deck:'dock',escape:'launch',
+      plunge:'plunge',breakout:'breakout',homeDrive:'space',homeJump:'jump',
+      earthEntry:'entry',earthLanding:'final'})[s.horizon?.stage]||'horizon'
     default:return 'title'
   }
 }
 
 const scoreTempo={title:72,rollout:84,countdown:60,launch:108,space:58,entry:136,
-  final:96,dock:78,landing:83,loss:64,horizon:56,jump:112}
+  final:96,dock:78,landing:83,loss:64,horizon:56,jump:112,plunge:80,breakout:120}
 
 // Bass, fifth and three upper voices. Open voicings keep the midrange free for
 // the radio. The rising G–D–A call from Pine Ridge resolves in G major at home.
@@ -45,6 +47,8 @@ const sequence={
   landing:'home sun gs d sun dawn home home',
   loss:'g mist',
   jump:'gs d',
+  plunge:'dark deep ice',
+  breakout:'gs d sun d',
   horizon:'dark ice dark deep dark mist ice dark'
 }
 function scoreBar(cue,bar){
@@ -212,6 +216,19 @@ function scoreBar(cue,bar){
       add(.06,'rise',60,3.94,.145)
       for(let k=0;k<16;k++)add(k/4,'bow',[low,a,b,c][k%4],.23,.073+k*.002,k%2?.55:-.55)
       break
+    case 'plunge':
+      // One three-second bar to arming. Leave space for the two-note signal.
+      add(0,'abyss',bass+12,4.18,.118,-.19)
+      add(.12,'fall',a,3.66,.124,.22)
+      for(const at of [0,1.16,2.1,2.85,3.44])add(at,'heartbeat',41,.47,.19)
+      break
+    case 'breakout':
+      add(0,'organ',low,4.18,.103,-.19)
+      add(.15,'strings',c,3.91,.071,.29)
+      drum(.1,.19)
+      for(let k=0;k<12;k++)add(k/3,'bow',[low,a,b,c][k%4],.31,.09,k%2?.34:-.34)
+      call([[.42,a,1.12],[1.66,b,1.04],[2.81,c,1.27]],'horn',.095)
+      break
     case 'horizon':
       // A long, bending bass and a distant vocal interval. The uneven gaps
       // between impacts deliberately resist the launch and descent rhythms.
@@ -240,7 +257,8 @@ const transitions={
   title:[.49,.36,1],rollout:[.46,.35,.65],countdown:[.52,.26,.36],
   launch:[.36,.32,.82],space:[.62,.53,1.44],entry:[.68,.53,.46],
   final:[.58,.36,.58],dock:[.55,.39,1.1],landing:[.52,.38,1.18],
-  loss:[.33,.28,1],horizon:[.63,.55,1.26],jump:[.55,.4,.86]
+  loss:[.33,.28,1],horizon:[.63,.55,1.26],jump:[.55,.4,.86],
+  plunge:[.39,.29,.68],breakout:[.4,.26,1.04]
 }
 
 // Sustain a pitch shared by the outgoing chord and the new opening chord.
@@ -248,7 +266,7 @@ const transitions={
 function sharedTone(from,bar,to){
   const voices={title:'strings',rollout:'strings',countdown:'pedal',launch:'horn',
     space:'organ',entry:'pedal',final:'strings',dock:'organ',landing:'strings',
-    horizon:'choir',jump:'organ'}
+    horizon:'choir',jump:'organ',plunge:'pedal',breakout:'organ'}
   if(!voices[from]||!voices[to])return null
   const line=sequence[from].split(' ')
   const chord=harmony[line[bar%line.length]]

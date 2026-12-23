@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {clockTime} from 'standings'
-import {landingCue,deadline,PANEL_TIMES,RESCUE_LIMIT,ESCAPE_LIMIT,escapePress} from 'horizon-physics'
+import {landingCue,deadline,PANEL_TIMES,RESCUE_LIMIT,ESCAPE_LIMIT,DISC_ARM,DISC_LIMIT,discReady,plungeDistance,escapePress,EARTH_ENTRY,EARTH_GATE,EARTH_LIMIT} from 'horizon-physics'
 import {singularity} from 'singularity'
 import {planet} from 'planets'
 import {makeHorizonShip} from 'horizon-ship'
@@ -21,25 +21,25 @@ function label(id,value){
 }
 
 function advice(h){
-  if(h.stage==='landing')return landingCue(h).steer
-  if(!['approach','escape'].includes(h.stage))return 0
+  if(h.stage==='landing'||h.stage==='earthLanding')return landingCue(h).steer
+  if(!['approach','escape','breakout'].includes(h.stage))return 0
   const error=h.target-h.x-.20*h.vx
   return Math.abs(error)>.12?Math.sign(error):0
 }
 function driveGuidance(h){
   const violet='#debaff'
-  if(h.drivePhase==='miss')return [h.driveMiss,'Recharging nitro. Try again in orbit.','Recharging',amber]
+  if(h.drivePhase==='miss')return [h.driveMiss,'Recharging Nitro. Try the shift again.','Recharging',amber]
   if(h.drivePhase==='red')return [h.driveDuration<1.56?'Perfect shift':'Red nitro','Portal opens at 100% jump speed.','Accelerating',red]
   if(h.drivePhase==='purple'){
     if(h.driveMeter<LOW)return ['Too late','Let the drive recharge.','Coast',amber]
     const now=h.driveMeter<=HIGH+.035
     return [now?'Double-tap now':'Purple nitro','Land the second tap in the red zone.',now?'Double-tap':'Wait for red',now?red:violet]
   }
-  return ['Ignite purple nitro','Double-tap to start. Double-tap again in red.','Double-tap',violet]
+  return [h.homebound?'Open the return portal':'Ignite purple nitro','Double-tap to start. Double-tap again in red.','Double-tap',violet]
 }
 function driveDisplay(h,paused,app){
   const gauge=$('driveMeter')
-  gauge.hidden=paused||h.arrived||h.stage!=='ready'
+  gauge.hidden=paused||!(h.stage==='homeDrive'||!h.arrived&&h.stage==='ready')
   if(gauge.hidden){delete app.dataset.drive;return}
   const phase=h.drivePhase
   app.dataset.drive=phase
@@ -59,10 +59,11 @@ function guidance(h,practice,best,delay,time){
   if(h.stage==='ready')return h.arrived?
     ['Find Mira on Nix','Land within '+RESCUE_LIMIT+' s. Use A / D to steer against the pull.','Start rescue',ice]:
     driveGuidance(h)
-  if(h.stage==='jump'){
+  if(h.stage==='homeDrive')return driveGuidance(h)
+  if(h.stage==='jump'||h.stage==='homeJump'){
     const t=h.jumpAge,k=ease(t,2.91,6.98)
-    return [t<2.9?'Jump speed reached':t<6.97?'Interstellar transit':'Arriving at Vesper',
-      t<2.9?'100%  ·  Portal opening':t<6.97?Math.ceil(2400*(1-k)).toLocaleString('en-US')+' ly remaining':'Reach Mira in '+RESCUE_LIMIT+' s. Steer through the gaps.','Skip',ice]
+    return [t<2.9?'Jump speed reached':t<6.97?'Interstellar transit':h.homebound?'Earth in sight':'Arriving at Vesper',
+      t<2.9?'100%  ·  Portal opening':t<6.97?Math.ceil(2400*(1-k)).toLocaleString('en-US')+' ly remaining':h.homebound?'Next stop  ·  Pine Ridge':'Reach Mira in '+RESCUE_LIMIT+' s. Steer through the gaps.','Skip',ice]
   }
   if(h.stage==='approach'){
     const ahead=h.belt?.eta>0?h.belt:null
@@ -72,21 +73,33 @@ function guidance(h,practice,best,delay,time){
     return [dir?steer:h.burn?'On course':'Coasting',hint,h.progress>.8?'Coast':'Hold thrust',course]
   }
   if(h.stage==='entry')return [h.release?'Release thrust':'Nix  /  South ridge',h.progress<.5?'Vesper pulls right. Counter with the left jet.':'Brake at the cue. Land at 4 m/s or slower.',h.release?'Release':'Stand by',amber]
-  if(h.stage==='landing'){
+  if(h.stage==='earthEntry'){
+    const left=Math.ceil(EARTH_ENTRY-h.stageTime)
+    return [h.release?'Release thrust':left>6?'Earth reentry':left>3?'Through the clouds':'Pine Ridge approach',
+      left>3?'Landing jets unlock at '+EARTH_GATE+' m.':'Steer left at '+EARTH_GATE+' m. Brake at the cue.',h.release?'Release':'Control in '+left+' s',ice]
+  }
+  if(h.stage==='landing'||h.stage==='earthLanding'){
     const cue=landingCue(h)
+    if(h.release)return ['Release thrust','Release once to arm the landing jets.','Release',amber]
     const tip=dir?'Steer '+(dir<0?'left':'right')+'  ·  ':Math.abs(h.drift)>2.7?'Slow drift  ·  ':h.aligned?'Over pad  ·  ':'Line up  ·  '
     const slow=h.vy>=-cue.limit
     const action=cue.urgent?h.burn?'Hold brake':'Brake now':h.burn?'Release':h.vy>0?'Coast down':slow?'Soft descent':'Coast'
-    return [action,tip+'Touch down at ≤ 4 m/s',cue.urgent?'Brake':h.burn?'Release':'Brake',cue.urgent?amber:slow?ice:'#fff']
+    return [action,tip+'Touch down at ≤ '+cue.limit+' m/s',cue.urgent?'Brake':h.burn?'Release':'Brake',cue.urgent?amber:slow?ice:'#fff']
   }
-  if(h.stage==='boarding')return ['Mira is boarding','When the hatch seals, you have '+ESCAPE_LIMIT+' s to escape.','Stand by',ice]
+  if(h.stage==='boarding')return ['Mira is boarding','After the hatch seals, clear Nix in '+ESCAPE_LIMIT+' s.','Stand by',ice]
   if(h.stage==='deck')return ['Mira aboard',h.armed?'Hold to lift off · Double-tap for Nitro Boost':'Release thrust to arm the engines.',h.armed?'Lift off':'Release',ice]
   if(h.stage==='escape'&&h.nitro>0)return [dir?steer:'Nitro Boost','Boost active · '+h.nitro.toFixed(1)+' s · Hold to keep climbing','Nitro','#dfafff']
-  if(h.stage==='escape'&&h.canCoast&&!h.burn)return ['On escape path',h.fuel?'Hold thrust for a faster time.':'Momentum will carry you clear.',h.fuel?'Thrust':'Coasting',ice]
+  if(h.stage==='escape'&&h.canCoast&&!h.burn)return ['Clearing Nix',h.fuel?'Hold thrust for a faster time.':'Momentum will carry you clear.',h.fuel?'Thrust':'Coasting',ice]
   if(h.stage==='escape')return [!h.burn?'Resume thrust':dir?steer:'Climbing out',
     (h.nitroUsed?'Keep the diamond inside':'Double-tap thrust for Nitro')+'  ·  '+Math.floor(h.progress*100)+'% clear','Hold thrust',course]
-  if(h.stage==='won')return ['Crew rescued','Mira is safe  ·  '+clockTime(time)+(practice?'  ·  Practice':'  ·  Best '+clockTime(best||time)),delay>0?'Stand by':'Fly again',ice]
-  return ['Rescue failed',h.reason,delay>0?'Stand by':h.retry==='deck'?'Retry escape':h.retry==='landing'?'Retry landing':'Retry approach',red]
+  if(h.stage==='plunge'){
+    if(!discReady(h))return [h.release?'Release thrust':'Pulled into the disc',
+      'Double-tap when Nitro arms in '+(Math.ceil((DISC_ARM-h.stageTime)*10)/10).toFixed(1)+' s',h.release?'Release':'Stand by',amber]
+    return ['Double-tap now','Fire emergency Nitro before capture.','Double-tap','#e7bcff']
+  }
+  if(h.stage==='breakout')return [dir?steer:'Nitro escape','Keep the diamond inside for speed.','Boosting',course]
+  if(h.stage==='won')return ['Welcome home','Mira is safe  ·  '+clockTime(time)+(practice?'  ·  Practice':'  ·  Best '+clockTime(best||time)),delay>0?'Stand by':'Fly again',ice]
+  return ['Rescue failed',h.reason,delay>0?'Stand by':h.retry==='plunge'?'Retry disc':h.retry==='deck'?'Retry escape':h.retry==='landing'||h.retry==='earthEntry'?'Retry landing':'Retry approach',red]
 }
 
 function message(h){
@@ -95,7 +108,13 @@ function message(h){
     case 'jump':return h.jumpAge>5?'I see your signal.':''
     case 'approach':return h.time<4?'The crust is coming apart!':h.progress>.76?'That’s my beacon below.':''
     case 'entry':return 'Vesper is tearing the ridge apart.'
-    case 'escape':return h.canCoast?'We can coast from here.':h.stageTime<3?'I’ve got your back. Follow the gap.':''
+    case 'escape':return h.canCoast?'We’re almost off Nix.':h.stageTime<3?'I’ve got your back. Follow the gap.':''
+    case 'plunge':return discReady(h)?'Punch it!':'The current’s pulling us in!'
+    case 'breakout':return h.progress<.72?'There’s a gap in the fire!':'I can see the stars!'
+    case 'homeDrive':return 'Set a course for Earth.'
+    case 'homeJump':return h.jumpAge>6.9?'There it is. Home.':''
+    case 'earthEntry':return h.stageTime>5?'I see the pad.':''
+    case 'earthLanding':return ''
     case 'boarding':return h.progress<.22?'You came back for me.':h.progress<.6?'We’re losing panels!':'I’m on the ladder. Hold steady.'
     case 'deck':return 'Hatch sealed. Take us home.'
     case 'won':return 'We made it. Both of us.'
@@ -108,11 +127,13 @@ function instruments(s,paused,caption,tell,best,delay){
   const h=s.horizon,app=$('app')
   const end=h.stage==='lost'||h.stage==='won',live=!end&&h.stage!=='ready'
   const countdown=$('rescueClock'),seconds=deadline(h)
-  countdown.hidden=paused||!live||!h.arrived||h.stage==='boarding'
+  const plunge=h.stage==='plunge',boost=h.stage==='breakout',disc=plunge||boost
+  countdown.classList.toggle('disc',plunge)
+  countdown.hidden=paused||!live||!h.arrived||h.stage==='boarding'||boost||h.homebound
   if(!countdown.hidden){
-    label('deadlineLabel',h.crew?'Escape':'Reach Mira')
+    label('deadlineLabel',plunge?'Capture':h.crew?'Clear Nix':'Reach Mira')
     label('deadlineValue',(Math.ceil(seconds*10)/10).toFixed(1)+' s')
-    countdown.style.setProperty('--left',seconds/(h.crew?ESCAPE_LIMIT:RESCUE_LIMIT))
+    countdown.style.setProperty('--left',seconds/(plunge?DISC_LIMIT:h.crew?ESCAPE_LIMIT:RESCUE_LIMIT))
     countdown.classList.toggle('urgent',seconds<=5)
     countdown.classList.toggle('warning',seconds>5&&seconds<=10)
   }
@@ -124,29 +145,31 @@ function instruments(s,paused,caption,tell,best,delay){
   label('nextLevel','All missions')
   $('certificateOpen').hidden=true
   $('explore').disabled=true
-  const margin=h.fuel-h.reserve,low=margin<5&&!end&&!h.canCoast
-  const landing=h.stage==='landing',inbound=h.stage==='approach'||h.stage==='ready'
+  const earth=h.homeFuel!=null
+  const low=!end&&(earth?h.homeFuel<18:h.fuel-h.reserve<5&&!h.canCoast&&!disc)
+  const landing=h.stage==='landing'||h.stage==='earthLanding',inbound=h.stage==='approach'||h.stage==='ready'
   const departing=h.stage==='escape'||h.stage==='won'
-  app.classList.toggle('jumping',h.stage==='jump')
-  app.classList.toggle('prejump',!h.arrived)
+  app.classList.toggle('jumping',h.stage==='jump'||h.stage==='homeJump')
+  app.classList.toggle('prejump',!h.arrived||h.stage==='homeDrive'||h.stage==='homeJump')
   driveDisplay(h,paused,app)
   app.classList.toggle('captured',h.stage==='lost'&&delay>0)
   app.classList.toggle('returned',end)
-  app.classList.toggle('canCoast',h.canCoast)
+  app.classList.toggle('canCoast',h.canCoast||disc||h.homebound)
   app.style.setProperty('--horizonNeed',h.reserve+'%')
   app.classList.toggle('closing',end&&delay>0&&!paused)
   $('left').classList.toggle('suggest',live&&!paused&&advice(h)<0)
   $('right').classList.toggle('suggest',live&&!paused&&advice(h)>0)
   $('burn').classList.toggle('escapeBurn',!paused&&(landing&&landingCue(h).urgent||h.stage==='deck'&&h.armed))
-  $('burn').classList.toggle('nitro',!paused&&h.nitro>0)
+  $('burn').classList.toggle('nitro',!paused&&(h.nitro>0||discReady(h)||boost))
   $('burn').style.setProperty('--pulse',0)
-  $('bar').style.width=h.fuel+'%'
-  $('bar').style.setProperty('--fuel-color',low?red:ice)
+  const charge=disc?h.discCharge*100:h.homeFuel??h.fuel
+  $('bar').style.width=charge+'%'
+  $('bar').style.setProperty('--fuel-color',disc?'#d495ff':low?red:ice)
   $('telemetry').hidden=false
   delete $('telemetry').dataset.text
   $('telemetry').style.color=low?red:''
   $('telemetry').dataset.horizon='yes'
-  $('vel').style.color=landing&&h.vy< -4?amber:''
+  $('vel').style.color=landing&&h.vy< -landingCue(h).limit?amber:''
   const pull=landing?'Pull → '+h.tide.toFixed(1)+' m/s²':h.crew?'Crew  1 / 1':h.landed?'On the pad':'Crew  0 / 1'
   const values={
     met:'T+'+clockTime(s.time),camera:'',
@@ -154,16 +177,32 @@ function instruments(s,paused,caption,tell,best,delay){
     altLabel:inbound?'Approach':departing?'Escape':'Altitude',
     alt:inbound||departing?Math.floor(100*h.progress):h.alt.toFixed(h.alt<100?1:0),unit:inbound||departing?'%':'m',
     velLabel:inbound?'Speed':'Vert. speed',vel:inbound?Math.round(100*h.speed):h.vy.toFixed(1),speedUnit:inbound?'%':'m/s',
-    fuelLabel:'Fuel',fuel:(end?h.fuel.toFixed(1):Math.ceil(h.fuel))+'%',
-    telemetry:end?pull:pull+'\n'+(h.canCoast?'Coast available':'Fast escape ~'+Math.ceil(h.reserve)+'%')
+    fuelLabel:disc?'Nitro':earth?'Landing fuel':'Fuel',fuel:(end?charge.toFixed(1):Math.ceil(charge))+'%',
+    telemetry:end?pull:pull+'\n'+(disc?'Fuel '+h.fuel.toFixed(1)+'%':h.canCoast?'Coast available':'Fast escape ~'+Math.ceil(h.reserve)+'%')
   }
+  if(earth)Object.assign(values,{
+    altLabel:'Altitude',alt:h.alt>1000?(h.alt/1000).toFixed(1):h.alt.toFixed(1),unit:h.alt>1000?'km':'m',
+    vel:h.homeLanded?(-h.homeTouchdown).toFixed(1):h.vy.toFixed(h.alt>1000?0:1),
+    velLabel:h.homeLanded?'Touchdown':'Vert. speed',speedUnit:'m/s',
+    drift:h.homeLanded?'Pad error '+h.homeError.toFixed(2)+' m':'Drift '+h.drift.toFixed(1)+' m/s',
+    telemetry:h.homeLanded?'Mira safe':h.stage==='earthEntry'?'Pine Ridge  /  Pad 01':'Land at ≤ '+EARTH_LIMIT+' m/s'
+  })
+  if(h.stage==='earthEntry')Object.assign(values,{
+    velLabel:'Approach',vel:Math.floor(100*h.progress),speedUnit:'%',drift:'Mira aboard'
+  })
+  else if(!earth&&h.discTime!=null)Object.assign(values,{
+    altLabel:h.discFired?'Exit':'Plunge',unit:'%',
+    alt:h.capture==='disc'?100:Math.floor(100*(plunge?plungeDistance(h.progress):h.progress)),
+    velLabel:h.discFired?'Outward':'Inward',vel:(h.speed*100).toFixed(1),speedUnit:'%/s'
+  })
   for(const [id,v] of Object.entries(values))label(id,v)
   const msg=caption&&!end?'':message(h)
   $('horizonRadio').hidden=(!caption&&!msg)||paused
   $('horizonRadio').classList.toggle('mira',!!msg)
   label('horizonRadio',msg||caption||'')
   const stage=(s.practice?'Practice':'05')+'  /  '+({approach:'Vesper approach',entry:'Nix orbit',landing:'Nix landing',boarding:'Crew transfer',
-    deck:'Lift off',escape:'Escape burn',ready:h.arrived?'Nix rescue':'Earth orbit',jump:'Earth to Vesper',won:'Crew rescued',lost:'Link offline'})[h.stage]
+    deck:'Lift off',escape:'Escape burn',plunge:'Vesper disc',breakout:'Disc escape',ready:h.arrived?'Nix rescue':'Earth orbit',jump:'Earth to Vesper',
+    homeDrive:'Return to Earth',homeJump:'Vesper to Earth',earthEntry:'Earth return',earthLanding:'Pine Ridge',won:'Crew rescued',lost:'Link offline'})[h.stage]
   if(paused)return tell('Flight control','Paused','Press P or tap resume to continue.','Resume')
   tell(stage,...guidance(h,s.practice,best,delay,s.time))
 }
@@ -174,7 +213,7 @@ function overlay(ctx,h){
   const w=innerWidth,ht=innerHeight
   ctx.clearRect(0,0,w,ht)
   if(h.stage==='lost')return trace(ctx,w,ht,h.stageTime-(h.capture?1.46:0))
-  if(!['landing','escape','approach'].includes(h.stage))return
+  if(!['landing','escape','approach','breakout','earthLanding'].includes(h.stage))return
   ctx.save()
   if(h.flash>0){
     const flash=ctx.createRadialGradient(w/2,ht/2,ht*.18,w/2,ht/2,Math.max(w,ht)*.58)
@@ -183,10 +222,10 @@ function overlay(ctx,h){
   }
   const center=w*(.5+.25*h.target),ship=w*(.5+.25*h.x)
   const width=w*.25*h.tolerance,unit=Math.min(1.5,Math.max(.74,ht/760))
-  const y=ht*(h.stage==='landing'?.605:w/ht<.86?.524:.496),k=unit*10
+  const y=ht*(h.stage==='breakout'?.35:h.stage==='earthLanding'?.145:h.stage==='landing'?.605:w/ht<.86?.524:.496),k=unit*10
   ctx.translate(0,y)
   ctx.lineJoin='round';ctx.shadowBlur=5;ctx.shadowColor='#010817'
-  ctx.fillStyle='#08122487'
+  ctx.fillStyle=h.stage==='breakout'?'#081224db':'#08122487'
   ctx.fillRect(center-width,-k,width*2,2*k)
   ctx.lineWidth=2*unit
   ctx.strokeStyle=h.aligned?ice:amber
@@ -228,7 +267,26 @@ function trace(ctx,w,height,time){
   ctx.restore()
 }
 
-export function makeHorizon(camera,render,ctx){
+// One trajectory drives the lens, the lander and the plasma. Preserve the
+// exact point of ignition so even a last-tick boost turns out of the dive
+// without jumping to a preset camera. Replay can seek straight into it.
+function discView(h,motion){
+  if(h.discTime==null||h.homebound)return null
+  const fired=h.discFired,won=h.stage==='won',lost=h.capture==='disc'
+  const dive=fired?h.ignitionDepth:lost?1:h.progress
+  const out=fired?h.progress:0
+  const sink=lost?ease(h.stageTime,0,1.82):0
+  const age=h.time-h.discTime+((won||lost)?h.stageTime:0)
+  const near=ease(dive,0,.47)*(1-ease(out,.24,1))
+  const fire=fired&&!won?ease(h.stageTime,0,.22)*(1-ease(out,.86,1)):0
+  const whip=motion?Math.sin(Math.PI*ease(dive,0,.43)):0
+  const bank=motion?.24*whip+.19*Math.sin(6.28*out)-.065*h.vx:0
+  const crest=ease(out,.04,.24)*(1-ease(out,.24,.56))
+  const roll=(motion?.06*Math.cos(age*1.51):0)-.10+bank+.19*sink
+  return {dive,out,sink,age,near,fire,whip,roll,crest}
+}
+
+export function makeHorizon(camera,render,ctx,earthReturn){
   let flight,sky,earth,ship,transit,age=0
   const scene=new T.Scene()
   const home=new T.Group(),far=new T.Group()
@@ -247,13 +305,20 @@ export function makeHorizon(camera,render,ctx){
     prepare()
     if(flight!==h){age=0;flight=h}
     age+=dt
-    const exit=exitView(h.jumpAge)
+    const exit=exitView(h.homebound?9:h.jumpAge)
     camera.far=3800/exit.near
-    const {focus,local,trail,breakup,body,ground}=ship(h,dt,exit,motion)
+    const disc=discView(h,motion)
+    const {focus,local,trail,breakup,body,ground}=ship(h,dt,exit,motion,disc)
+    if(h.homebound&&h.jumpAge>=6.78){
+      earthReturn(h,body,transit,motion,replayView)
+      if(preview||replayView)ctx.clearRect(0,0,innerWidth,innerHeight)
+      else overlay(ctx,h)
+      return
+    }
     transit(h,camera)
     // Change skies inside the opaque tunnel. The target remains invisible
     // until the aperture opens at the far end, long after Earth has set.
-    home.visible=h.jumpAge<6.78
+    home.visible=!h.homebound&&h.jumpAge<6.78
     far.visible=!home.visible
     const d=h.depth
     const fall=h.stage==='lost'&&!h.capture&&h.source==='escape'?ease(h.stageTime,0,3.55):0
@@ -268,9 +333,23 @@ export function makeHorizon(camera,render,ctx){
     }
     const nearby=Math.max(local,ease(d,0,.87))
     const size=Math.min(1,camera.aspect*1.08)
-    const radius=(.154+.070*nearby)*size*(1-.47*victory)*exit.far
-    const x=T.MathUtils.lerp(exit.x,.547+.10*nearby-.018*h.x+.092*victory,exit.far)
-    const y=T.MathUtils.lerp(exit.y,.34-.087*nearby,exit.far)
+    let radius=(.154+.070*nearby)*size*(1-.47*victory)*exit.far
+    let x=T.MathUtils.lerp(exit.x,.547+.10*nearby-.018*h.x+.092*victory,exit.far)
+    let y=T.MathUtils.lerp(exit.y,.34-.087*nearby,exit.far)
+    if(h.homebound){
+      const recede=ease(h.time-h.homeTime,0,2.6)
+      x+=.27*recede
+      radius*=1-.51*recede
+    }
+    if(disc){
+      const {dive,near,out,whip,sink,crest}=disc
+      // Skim tangent to the bright limb, then bank away into open sky.
+      const limb=.49+.43*dive+.1*Math.sin(6*out)+.65*sink
+      const edge=.5+Math.min(.28,.39/camera.aspect)-.08*h.x-.18*ease(dive,.5,1)+.16*crest
+      x=T.MathUtils.lerp(x,edge-limb/camera.aspect,near)
+      y=T.MathUtils.lerp(y,.39+.06*dive+.07*whip+.14*sink-.07*crest,near)
+      radius=T.MathUtils.lerp(radius,limb,near)
+    }
     trail(h.time+h.jumpAge-9+(['won','lost'].includes(h.stage)?h.stageTime:0),camera,x,y,radius,local)
     breakup(h,camera,x,y,radius)
     // Offset the entire frustum, including the sky rendered in screen
@@ -287,10 +366,10 @@ export function makeHorizon(camera,render,ctx){
     const amp=gain*(.00145+.00187*d+.00215*h.stress+.0014*kick)*Math.min(1,.52+aspect*.61)
     const dx=amp*(.51*Math.sin(22.7*t)+.32*Math.sin(43.1*t)+.17*Math.sin(65.3*t))
     const dy=amp*(.54*Math.sin(29.2*t)+.28*Math.sin(38.1*t)+.18*Math.sin(76.7*t))
-    sky(age,aspect,x+dx/aspect,y-dy,radius+fall**3*1.75,d,fall)
+    sky(age,aspect,x+dx/aspect,y-dy,radius+fall**3*1.75,d,fall,disc)
     if(amp)camera.setViewOffset(aspect,1,-dx,dy,aspect,1)
     let range=focus
-    if(replayView&&replayView!=='cinematic'&&h.stage!=='jump'){
+    if(replayView&&replayView!=='cinematic'&&h.stage!=='jump'&&h.stage!=='homeJump'){
       const surface=local>.98
       const rig=surface?ground:body.parent
       const target=body.localToWorld(new T.Vector3(0,surface?1:0,0))
@@ -313,5 +392,5 @@ export function makeHorizon(camera,render,ctx){
     cover.classList.add('horizonIcon')
     cover.innerHTML='<i></i>'
   }
-  return {draw,prepare,hud:instruments,badge,create:createFlight,step:navigate,escapePress,drivePress}
+  return {draw,prepare,hud:instruments,badge,create:createFlight,step:navigate,escapePress,drivePress,landingCue}
 }

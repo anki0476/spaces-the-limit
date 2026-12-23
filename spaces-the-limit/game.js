@@ -119,16 +119,21 @@ const descriptions=['',
   'Recover the booster and deliver a rover to the Mars base.',
   'Carry a crew to orbit and dock with the space station.',
   'Land on the Moon. Cancel sideways drift in a vacuum.',
-  'Land on Nix, rescue Mira and outrun the pull of Vesper.'
+  'Rescue Mira, escape Vesper’s disc and land back at Pine Ridge.'
 ]
 const titles={earth:'Pine Ridge',mars:'Ares Base',moon:'Lunar Base',iss:'International Space Station'}
 const storeKey='retroburn.ridge.program.v1'
-let completed=[],records=[],bestTimes={}
+let completed=[],records=[],bestTimes={},legacyRescueBest,discBest
 try{
   const data=booth?{}:JSON.parse(localStorage.getItem(storeKey)||'{}')
   completed=(data.completed||[]).filter(valid)
   records=(data.records||[]).filter(Number.isFinite)
-  if(!data.rescue)completed=completed.filter(n=>n!==5)
+  // Earlier races ended at Nix clearance or at the disc. Preserve both.
+  const prior=data.rescue===true?data.bestTimes?.[5]:data.legacyRescueBest
+  if(Number.isFinite(prior)&&prior>0)legacyRescueBest=prior
+  const disc=data.rescue==='disc'?data.bestTimes?.[5]:data.discBest
+  if(Number.isFinite(disc)&&disc>0)discBest=disc
+  if(data.rescue!=='earth')completed=completed.filter(n=>n!==5)
   for(const n of completed)if(n>1&&Number.isFinite(data.bestTimes?.[n])&&data.bestTimes[n]>0)bestTimes[n]=data.bestTimes[n]
 }catch{}
 let flight=Flight.make(valid(first)?first:1),paused=false,selecting=false,lastText='',lastEngine=0
@@ -152,7 +157,7 @@ function saveProgress(){
   if(!completed.includes(flight.mission))completed.push(flight.mission)
   if(flight.mission===1)records=[...records,flight.score].sort((a,b)=>b-a).slice(0,5)
   else bestTimes[flight.mission]=Math.min(bestTimes[flight.mission]??Infinity,Math.round(flight.time*100)/100)
-  try{localStorage.setItem(storeKey,JSON.stringify({completed,records,bestTimes,rescue:true}))}catch{}
+  try{localStorage.setItem(storeKey,JSON.stringify({completed,records,bestTimes,rescue:'earth',legacyRescueBest,discBest}))}catch{}
 }
 function down(name){for(const a of active.values())if(a===name)return true;return false}
 function clear(){
@@ -500,6 +505,8 @@ function press(id,action,stamp){
   if(action==='burn'&&!down('burn')){
     pendingTap=true
     if(flight.horizon){
+      // Only a fresh press can count toward either Nitro gesture. A held
+      // lift-off button and the release that follows never count as taps.
       // Judge the gesture at input time, even if rendering delayed dispatch.
       const h=flight.horizon,now=(stamp??performance.now())/1000
       if(h.arrived)Scene.horizon.escapePress(h,now)
@@ -613,9 +620,20 @@ Scene.canvas.addEventListener('webglcontextrestored',()=>{
 function beginRescue(s,practice=false,arrived=false,previous){
   clear()
   s.practice=practice
-  if(practice&&!previous&&query.has('landing')){
+  const home=practice&&(query.has('home')||query.has('earth'))
+  if(practice&&!previous&&(query.has('landing')||query.has('disc')||home)){
     arrived=true
     previous={retry:'landing',entrySpeed:1,entryX:.3,approachFuel:78,hits:0,passed:3,entryTime:16.5,entryEarth:24}
+    // Start at the same checkpoint a pilot gets after missing the burn.
+    // A practice flight never saves a time or enters the booth standings.
+    if(query.has('disc')||home)Object.assign(previous,{
+      retry:'plunge',deckFuel:59,padError:.5,touchdown:2.8,nitroUsed:true,deckTime:35.1,deckEarth:448,
+      discTime:49.7,discFuel:4.5,discEarth:523,discX:.08
+    })
+    if(home)Object.assign(previous,{
+      retry:query.has('earth')?'earthEntry':'homeDrive',homeTime:57.8,homeEarth:532,
+      ignitionDepth:.5,entryHomeTime:68,entryHomeEarth:542
+    })
   }
   s.horizon=Scene.horizon.create(arrived,previous)
   Control.reset()
@@ -629,7 +647,7 @@ function rescueTick(s){
     retryDelay=Math.max(0,retryDelay-Flight.DT)
     if(!s.success)s.time+=Flight.DT
   }else s.time+=Flight.DT
-  const skip=!Scene.cinematics||h.stage==='jump'&&pendingTap
+  const skip=(h.stage==='jump'||h.stage==='homeJump')&&(!Scene.cinematics||pendingTap)
   const beforeJump=h.transitElapsed
   Scene.horizon.step(h,down('burn')||pendingTap,Number(down('right'))-Number(down('left')),Flight.DT,skip)
   // Count the same transit for cinematic, skipped and reduced-motion flights.
@@ -637,7 +655,7 @@ function rescueTick(s){
   pendingTap=false
   if(s.phase!=='done'&&(h.stage==='lost'||h.stage==='won')){
     clear()
-    s.phase='done';s.success=h.stage==='won'
+    s.phase='done';s.success=h.stage==='won'&&h.discFired&&h.homeLanded
     s.result=s.success?'Crew rescued':h.reason
     s.score=s.success?Math.round(s.time*100)/100:0
     // The failure shot keeps playing until input. Only the successful
@@ -948,7 +966,7 @@ function hud(s){
       $('nextLevel').hidden=true
       $('met').textContent='T+'+booth.clockTime(s.time)
       if(!paused&&s.success)tell('Crew rescued',booth.clockTime(s.time),booth.result(),retryDelay>0?'Stand by':'Fly again',ice,
-        'Mira aboard  ·  '+s.horizon.fuel.toFixed(1)+'% fuel  ·  '+s.retries+(s.retries===1?' retry':' retries'))
+        'Pine Ridge  ·  '+s.horizon.homeTouchdown.toFixed(1)+' m/s  ·  '+s.retries+(s.retries===1?' retry':' retries'))
     }
     return
   }

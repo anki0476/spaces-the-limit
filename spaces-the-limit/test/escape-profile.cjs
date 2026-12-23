@@ -1,12 +1,14 @@
 // Profile a complete escape with the actual 30 Hz pilot and 120 Hz physics.
 const assert=require('node:assert/strict')
-const {createHorizon,stepHorizon}=require('../horizon-physics.js')
+const {createHorizon,stepHorizon,escapePress}=require('../horizon-physics.js')
 const {horizonPilot}=require('./horizon.test.js')
 const deck=createHorizon()
 function advance(h,goal){
-  let ticks=0
+  let ticks=0,pressed=false
   while(h.stage!==goal&&ticks<10000){
     const {burn,dir}=horizonPilot(h)
+    if(burn&&!pressed)escapePress(h,h.time)
+    pressed=burn
     for(let i=0;i<4&&h.stage!==goal;i++){
       stepHorizon(h,burn,dir)
       ticks++

@@ -45,11 +45,29 @@ function starAtlas(){
   return sky
 }
 
+// A tile of independent random samples. Hardware filtering keeps the
+// high-frequency filaments quiet as they converge at the horizon.
+let grainMap
+function currents(){
+  if(grainMap)return grainMap
+  const tile=new Uint8Array(256*256)
+  let seed=7907
+  for(let i=0;i<tile.length;i++)tile[i]=(seed=seed*16807%2147483647)>>>23
+  grainMap=new T.DataTexture(tile,256,256,T.RedFormat)
+  grainMap.minFilter=T.LinearMipmapLinearFilter
+  grainMap.magFilter=T.LinearFilter
+  grainMap.wrapS=grainMap.wrapT=T.RepeatWrapping
+  grainMap.generateMipmaps=true
+  grainMap.needsUpdate=true
+  return grainMap
+}
+
 const fragment=`
 varying vec2 screen;
-uniform sampler2D stars;
+uniform sampler2D stars,flow;
 uniform vec2 origin;
 uniform float aspect,radius,clock,angle,fall,depth,opening;
+uniform float closeUp,passage,throttle,sink;
 float hash(vec2 p){
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
   p3+=dot(p3,p3.yzx+33.33);
@@ -86,6 +104,59 @@ vec3 plasma(float r, float a,float side,float grain,float aa){
   color+=vec3(.78,.42,.21)*dust;
   return max(vec3(0.),color*(.91+.285*side));
 }
+// The bent far face and the near plane use the same shearing streams.
+// Advect coarse waves and hot, narrow filaments at different speeds.
+float gas(vec2 q){
+  float t=passage;
+  float ripple=texture2D(flow,q*vec2(.018,.044)+vec2(t*.023,0.)).r-.5;
+  q.y+=.14*ripple+.035*sin(8.*q.x+1.4*t+4.*q.y);
+  float a=texture2D(flow,q*vec2(.025,.111)+vec2(t*.052,0.)).r;
+  float b=texture2D(flow,q*vec2(.064,.32)+vec2(t*.15,.13*ripple)).r;
+  float c=texture2D(flow,q*vec2(.13,1.2)+vec2(t*.32,0.)).r;
+  return .44*a+.35*b+.21*c+.16*ripple;
+}
+vec3 heat(float k){
+  vec3 color=mix(vec3(.012,.003,.007),vec3(.53,.135,.028),smoothstep(.0,.54,k));
+  color=mix(color,vec3(1.,.69,.31),smoothstep(.38,.82,k));
+  return mix(color,vec3(1.35,1.19,.92),smoothstep(.78,1.17,k));
+}
+vec3 skim(vec2 v,float r,vec3 sky,float hole,vec3 farLight){
+  vec2 w=v*radius;
+  float rim=(r-1.)*radius;
+  float bend=atan(v.y,abs(v.x)+.001);
+  float streak=gas(vec2(-bend*1.6,rim*4.6));
+  float energy=.17+1.38*streak;
+  vec3 amber=vec3(1.,.52,.21);
+  vec3 light=sky*hole*.7;
+  // A hot, grazing image around the shadow with a thin inner caustic.
+  light+=heat(energy+.21-1.1*rim)*smoothstep(.0,.026,rim)*(1.-smoothstep(.09,.44,rim+.20*(.56-streak)));
+  light+=amber*(.72*line(rim,.002)+.18*line(rim,.023)+.1*line(rim-.1,.17));
+  light=mix(farLight,light,closeUp);
+  // Resolve the near arc of the orbit into a single opaque sheet.
+  // Its inner lip follows the projected ellipse, and the outer edge
+  // sweeps past the camera as we cross the outermost orbit.
+  float inner=opening*radius*sqrt(max(.0,2.32-v.x*v.x));
+  float lip=-w.y-mix(inner,.048,closeUp)+.009*closeUp*sin(w.x*4.+passage*.76);
+  float spread=1.-.98*closeUp;
+  float orbit=length(vec2(v.x*spread,v.y*spread*spread/opening));
+  float width=1.-smoothstep(2.86,3.56,orbit);
+  float cover=smoothstep(0.,.32,closeUp)*width;
+  float z=max(.0,lip);
+  float range=1./(.094+z);
+  // Perspective compression at the vanishing line. Camera travel along
+  // the sheet makes the foreground whip past faster than the far edge.
+  vec2 plane=vec2((w.x-.66)*range*.52,.26*range+passage*.21);
+  float flowRate=gas(plane);
+  float hot=gas(plane*vec2(1.53,2.23)+vec2(passage*.49,.13));
+  float glint=smoothstep(.52,.77,hot);
+  float wave=.95*flowRate+.41*hot+.34*glint;
+  float level=.41*exp(-z*11.)+.69*wave+.21*line(z,.06)-.55*z;
+  vec3 surface=heat(level)+vec3(.77,.41,.19)*glint*wave*.36;
+  light=mix(light,surface,cover*smoothstep(-.012,.006,lip+.014*(flowRate-.5)));
+  light+=cover*amber*(.084*line(lip,.07)+.22*line(lip,.021)+.2*line(rim,.18)*line(lip,.13));
+  light+=cover*vec3(.09,.035,.012)*throttle*line(lip,.16);
+  return light*(1.-smoothstep(.12,1.,sink));
+}
 void main(){
   vec2 uv=(screen-origin)*vec2(aspect,1.);
   vec2 p=uv/max(.002,radius);
@@ -108,7 +179,7 @@ void main(){
   }
   float hole=smoothstep(.993-aa,1.005+aa,r);
   vec3 light=sky*hole;
-  if(r<6.){
+  if(r<6.&&closeUp<1.){
     vec2 disk=vec2(v.x,v.y/opening);
     float d=length(disk);
     float a=atan(disk.y,disk.x);
@@ -125,7 +196,7 @@ void main(){
     vec3 back=plasma(warp,pa,side,grain,aa)*(upper?.94:.72)*smoothstep(.025,.25,height);
     float shadow=1.-smoothstep(1.42,1.59+aa,d);
     float screenBand=(1.-smoothstep(3.06,3.46,d))*(1.-shadow);
-    float front=1.-smoothstep(.008,.225,v.y);
+    float front=(1.-smoothstep(.008,.225,v.y))*(1.-smoothstep(.04,.32,closeUp));
     vec3 nearDisk=plasma(d,a,side,grain,aa*.9);
     // Extra depth in the dark edge and a scattering halo in warm tones.
     vec3 amber=vec3(1.,.334,.097);
@@ -137,12 +208,13 @@ void main(){
     light*=smoothstep(.62,1.,r);
     light=light*(1.-front*screenBand)+nearDisk*front;
     float y=v.y+opening*sqrt(max(0.,3.55-v.x*v.x));
-    light+=amber*(.099*line(y,.074)+.033*line(y,.182))*(1.-smoothstep(1.4,3.54,abs(v.x)));
-    light+=vec3(.043,.011,.004)*line(d-3.47,.18)*(front+.32);
+    light+=amber*(.099*line(y,.074)+.033*line(y,.182))*(1.-smoothstep(1.4,3.54,abs(v.x)))*(1.-closeUp);
+    light+=vec3(.043,.011,.004)*line(d-3.47,.18)*(front+.32)*(1.-closeUp);
     light+=vec3(.118,.052,.013)*line(warp-3.29,.066)*hole;
     light=mix(light,sky,smoothstep(4.,5.9,r));
     light*=mix(1.,smoothstep(.56,1.03,r),smoothstep(.01,.9,fall));
   }
+  if(closeUp>0.)light=skim(v,r,sky,hole,light);
   gl_FragColor=vec4(light,1.);
 }
 `
@@ -163,7 +235,7 @@ function debris(scene,uniforms){
     uniforms,depthTest:false,depthWrite:false,
     vertexShader:`
       uniform vec2 origin;
-      uniform float aspect, radius, clock, angle,opening;
+      uniform float aspect, radius, clock, angle,opening,closeUp,sink;
       attribute vec4 orbit;
       varying vec3 pigment;
       void main(){
@@ -175,7 +247,7 @@ function debris(scene,uniforms){
         vec3 n=vec3(spin*normal.xy,normal.z);
         float angleLight=dot(n,normalize(vec3(-ca,-sa,-.28)));
         pigment=vec3(.046,.013,.019)+vec3(.62,.243,.081)*pow(max(angleLight,0.),1.86);
-        float k=orbit.z*step(sa,.0);
+        float k=orbit.z*step(sa,.0)*(1.-.95*closeUp)*(1.-sink);
         vec2 xy=offset+(spin*position.xy)*k*vec2(1.32,.9);
         xy=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*xy;
         gl_Position=vec4(2.*(origin+xy*radius/vec2(aspect,1.))-1.,.999999,1.);
@@ -188,6 +260,7 @@ function debris(scene,uniforms){
 
 export function singularity(scene){
   const uniforms={origin:{value:new T.Vector2()},aspect:{value:1},radius:{value:0},clock:{value:0},
+    flow:{value:currents()},closeUp:{value:0},passage:{value:0},throttle:{value:0},sink:{value:0},
     angle:{value:0},stars:{value:starAtlas()},opening:{value:.16},fall:{value:0},depth:{value:0}}
   const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,
@@ -197,13 +270,21 @@ export function singularity(scene){
   lens.name='Event horizon · lensed plasma'
   lens.frustumCulled=false;lens.renderOrder=-1000
   scene.add(lens);debris(scene,uniforms)
-  return (time,aspect,x,y,radius,depth=0,fall=0)=>{
+  return (time,aspect,x,y,radius,depth=0,fall=0,disc=null)=>{
     uniforms.origin.value.set(x,1-y)
     uniforms.clock.value=time
     uniforms.aspect.value=aspect
     uniforms.angle.value=.204+.035*Math.sin(time*.083)+depth*.094+fall*1.35
     uniforms.radius.value=radius
     uniforms.opening.value=.164+.014*Math.sin(.201*time)+depth*.044
+    uniforms.closeUp.value=disc?.near||0
+    uniforms.sink.value=disc?.sink||0
+    if(disc){
+      uniforms.passage.value=disc.age+disc.out*3.6
+      uniforms.throttle.value=disc.fire
+      uniforms.angle.value=T.MathUtils.lerp(uniforms.angle.value,disc.roll,disc.near)
+      uniforms.opening.value=T.MathUtils.lerp(uniforms.opening.value,.033,disc.near)
+    }
     uniforms.depth.value=depth
     uniforms.fall.value=fall
   }

@@ -14,9 +14,11 @@ withPair(async({player,screen,equip,wait,advance,shot})=>{
   await player.evaluate(()=>{
     const original=window.fly
     window.driveStages=new Set()
+    window.discStages=new Set()
     window.fly=(s,...args)=>{
       if(!s.horizon)return original(s,...args)
       if(s.horizon.stage==='ready')driveStages.add(s.horizon.drivePhase)
+      if(['plunge','breakout','homeDrive','earthEntry','earthLanding'].includes(s.horizon.stage))discStages.add(s.horizon.stage)
       return deepPilot(s.horizon)
     }
   })
@@ -24,10 +26,12 @@ withPair(async({player,screen,equip,wait,advance,shot})=>{
   assert.ok(win.success,JSON.stringify(win))
   // Reduced motion may bypass the cinematic, never the timed input.
   assert.deepEqual(await player.evaluate(()=>[...driveStages]),['idle','purple','red'])
+  assert.deepEqual(await player.evaluate(()=>[...discStages]),['plunge','breakout','homeDrive','earthEntry','earthLanding'])
+  assert.equal(await player.evaluate(()=>flight.horizon.discFired),true)
   const time=await player.textContent('#headline')
   await wait('target',time)
   await wait('callout','Rank #1')
-  assert.equal(await screen.textContent('#phase'),'Escaped')
+  assert.equal(await screen.textContent('#phase'),'Back on Earth')
   await player.evaluate(()=>{
     for(let i=0;i<120;i++)frameStep()
     window.paint=true;frameStep();window.paint=false

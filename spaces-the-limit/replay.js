@@ -1,6 +1,7 @@
 import {recorder,sample,archive,highlight} from 'flight-tape'
 import {clockTime,missionNames} from 'standings'
 import {channelName,phaseLabel} from 'broadcast'
+import {plungeDistance} from 'horizon-physics'
 
 const $=id=>document.getElementById(id)
 const duration=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -9,19 +10,28 @@ function telemetry(s){
   const h=s.horizon
   const transit=s.body!=='earth'&&!s.arrived&&!h
   const approach=h?.stage==='approach'
-  const drive=h&&['ready','jump'].includes(h.stage)
+  const drive=h&&['ready','jump','homeDrive','homeJump'].includes(h.stage)
   const dock=s.body==='iss'&&s.arrived
   const cap=s.separated&&s.body==='earth'?s.stagingFuel||1:s.cap
   $('rpPhase').textContent=phaseLabel({stage:s.phase,mission:s.mission,velocity:s.vy,
-    success:s.success,rescue:h?.stage,drive:h?.stage==='ready'&&!h.arrived?h.drivePhase:null})
+    success:s.success,rescue:h?.stage,drive:h?.stage==='homeDrive'||h?.stage==='ready'&&!h.arrived?h.drivePhase:null})
   $('rpClock').textContent='T+'+clockTime(s.time)
+  $('rpFuel').textContent=(h?.homeFuel??h?.fuel??100*s.fuel/cap).toFixed(1)+'%'
+  if(!h?.homebound&&(h?.stage==='plunge'||h?.discFired||h?.capture==='disc')){
+    const outward=h.discFired
+    $('rpRangeLabel').textContent=outward?'Escape':'Plunge'
+    $('rpRange').textContent=Math.floor(100*(outward?h.progress:plungeDistance(h.lossProgress??h.progress)))+'%'
+    $('rpSpeedLabel').textContent=outward?'Outward':'Inward'
+    $('rpSpeed').textContent=(h.speed*100).toFixed(1)+' %/s'
+    return
+  }
   $('rpRangeLabel').textContent=approach?'Approach':drive?'Nitro':transit?'Gates':dock?'Range':'Altitude'
   $('rpRange').textContent=approach?Math.floor(100*h.progress)+'%':drive?Math.round(100*h.driveMeter)+'%':
     transit?s.mark??0:metres(h?.alt??s.h)
-  $('rpSpeedLabel').textContent=drive?'Drive':approach||transit?'Speed':dock?'Closing':'Vert. speed'
-  $('rpSpeed').textContent=drive||approach?Math.round(100*(approach?h.speed:h.driveSpeed))+'%':
+  const entry=h?.stage==='earthEntry'
+  $('rpSpeedLabel').textContent=entry?'Approach':drive?'Drive':approach||transit?'Speed':dock?'Closing':'Vert. speed'
+  $('rpSpeed').textContent=entry?Math.floor(100*h.progress)+'%':drive||approach?Math.round(100*(approach?h.speed:h.driveSpeed))+'%':
     dock?(-s.vy).toFixed(2)+' m/s':(transit?s.speed??0:h?.vy??s.vy).toFixed(1)+' m/s'
-  $('rpFuel').textContent=(h?.fuel??100*s.fuel/cap).toFixed(1)+'%'
 }
 
 export function createReplay(ship,booth){
@@ -44,7 +54,7 @@ export function createReplay(ship,booth){
     archive(latest)
     if(window.BroadcastChannel){
       const channel=new BroadcastChannel(channelName)
-      channel.postMessage({highlight:highlight(latest)})
+      channel.postMessage({highlight:highlight(latest,'disc')})
       channel.close()
     }
   }
@@ -73,13 +83,13 @@ export function createReplay(ship,booth){
     tape=recording
     ship.fit(tape.design)
     view='cinematic'
-    speed=monitor ? .5 : 1
+    speed=monitor&&tape.breakout==null ? .5 : 1
     playing=true
     seek.max=tape.end
     seekTo(tape.start??0)
     $('rpTitle').textContent=[tape.design.name,missionNames[tape.mission]].filter(Boolean).join('   /   ')
     $('rpLabel').textContent=monitor?'New record  /  Replay':'Flight replay'
-    $('rpSlow').textContent=tape.mission===3?'Docking · ¼×':tape.mission===5?'Nix landing · ¼×':'Touchdown · ¼×'
+    $('rpSlow').textContent=tape.mission===3?'Docking · ¼×':'Touchdown · ¼×'
     document.body.classList.add('playingBack')
     panel.classList.toggle('rpScreen',monitor)
     panel.showModal()
@@ -101,12 +111,17 @@ export function createReplay(ship,booth){
     dirty=false
     at=Math.min(tape.end,at+dt)
     const s=sample(tape,at)
-    if(Scene.graphics.reduced&&s.horizon?.stage==='jump'){
-      const exit=tape.frames.find(f=>f.at>at&&f.state.horizon?.stage!=='jump')
+    if(Scene.graphics.reduced&&['jump','homeJump'].includes(s.horizon?.stage)){
+      const exit=tape.frames.find(f=>f.at>at&&f.state.horizon?.stage!==s.horizon.stage)
       if(exit){at=exit.at;Object.assign(s,exit.state,{horizon:{...exit.state.horizon}})}
     }
     // Preserve the renderer's identity check across consecutive rescue frames.
-    if(s.horizon)s.horizon=Object.assign(rescue??={},s.horizon)
+    if(s.horizon){
+      $('rpSlow').textContent=s.horizon.homebound?'Earth landing · ¼×':
+        tape.impact===tape.breakout?'Disc escape · ¼×':'Nix landing · ¼×'
+      if(rescue)for(const key in rescue)if(!(key in s.horizon))delete rescue[key]
+      s.horizon=Object.assign(rescue??={},s.horizon)
+    }
     else rescue=null
     Scene.draw(s,dt,true,0,view)
     telemetry(s)
@@ -132,7 +147,8 @@ export function createReplay(ship,booth){
   $('rpSlow').onclick=()=>{
     speed=.25
     playing=true
-    seekTo(tape.impact-1.75)
+    const home=tape.mission===5&&sample(tape,at).horizon?.homebound
+    seekTo((home?tape.frames.at(-1).at:tape.impact)-1.75)
   }
   for(const b of views)b.onclick=()=>{
     view=b.dataset.view

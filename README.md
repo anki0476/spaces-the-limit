@@ -16,7 +16,7 @@ On desktop, open the spectator screen in a separate window in the same browser p
 
 ## Mission 05 · Event Horizon
 
-Open **Booth → Other missions → Event Horizon** to race for the fastest rescue. Recover the booster, jump to Vesper and land on Nix before the ice breaks apart. Once Mira boards, double-tap **Space** for a single Nitro Boost. The race clock includes retries and skipped transit. [Rescue controls and practice flights](spaces-the-limit/RESCUE.md)
+Open **Booth → Other missions → Event Horizon** to race for the fastest round trip. Recover the booster, jump to Vesper and land on Nix before the ice breaks apart. Lift off with Mira. When Vesper pulls you into the disc, release thrust and wait for the purple cue. Double-tap **Space** to fire emergency Nitro and steer through the gap. Time another purple-to-red boost to open the return portal. The clock stops when you land safely at Pine Ridge. [Rescue controls and practice flights](spaces-the-limit/RESCUE.md)
 
 ## Play offline
 

@@ -24,6 +24,7 @@ import {certificates} from 'certificate'
 import {makeScene} from 'orbit'
 import {makeHorizon} from 'horizon'
 import {makeHorizonAudio} from 'horizon-audio'
+import {makeEarthReturn} from 'earth-return'
 
 // Map the original flight to a tabletop scene. Keep the last few metres
 // easy to read while compressing distant altitudes to keep the pad in view.
@@ -50,7 +51,8 @@ function showEngines(s,vessel,pulse,arrival,relight){
   const ascent=s.phase==='ascent',steer=earth?pulse.direction:s.rcs
   const port=earth?Math.min(pulse.upper,pulse.lower)<-.005:steer>0
   const starboard=earth?Math.max(pulse.upper,pulse.lower)>.005:steer<0
-  const status=[key,burn,ascent,braking,port,starboard,steer,s.direction,entry,relight].join('/')
+  const nitro=s.horizon?.stage==='breakout'||s.horizon?.nitro>0
+  const status=[key,burn,ascent,braking,port,starboard,steer,s.direction,entry,relight,nitro].join('/')
   if(status===engineStatus)return
   engineStatus=status
   const core=key==='04'?6:0
@@ -60,7 +62,8 @@ function showEngines(s,vessel,pulse,arrival,relight){
   }
   $('portJet').classList.toggle('lit',port)
   $('starboardJet').classList.toggle('lit',starboard)
-  const mode=burn?(ascent?'Boost':braking?'Reverse':transfer?'Thrust':entry||relight?'Entry':s.direction<0?'Forward':'Brake'):steer?'Steer':port||starboard?'Trim':'Coast'
+  bells.classList.toggle('nitro',nitro)
+  const mode=nitro?'Nitro':burn?(ascent?'Boost':braking?'Reverse':transfer?'Thrust':entry||relight?'Entry':s.direction<0?'Forward':'Brake'):steer?'Steer':port||starboard?'Trim':'Coast'
   const label=mode+(steer?' '+(steer>0?'→':'←'):'')
   $('engineState').textContent=label
   $('propulsion').setAttribute('aria-label','Engines, '+label)
@@ -122,11 +125,12 @@ export function play({renderer,camera,world,art,light,render,dark}){
     return scenes.get(site)
   }
   const overlay=$('world'),ctx=overlay.getContext('2d')
-  const horizon=makeHorizon(camera,render,ctx)
+  const horizon=makeHorizon(camera,render,ctx,(...args)=>earthReturn(...args,night))
   const opening=titleView({world,camera,art,renderer,render,light})
   let lastTitle=-100,exitFlight,preview,lastSite,lastInspect=false,lastCount=0
   // Prepare the curved landscape while the pilot is still at the pad.
   const prepareExit=()=>exitFlight??=earthFlight(world,art)
+  const earthReturn=makeEarthReturn({world,art,camera,renderer,render,prepareExit,altitude})
   // Queue upcoming shaders once during setup, never wait for them to finish.
   // Direct starts and devices without parallel linking retain lazy drawing.
   const prepared=new Set()
@@ -282,7 +286,8 @@ export function play({renderer,camera,world,art,light,render,dark}){
     lastCount=null // Always repaint the booth pad when a cinematic countdown is canceled.
     if(s.horizon){
       opening.leave(night)
-      exitFlight?.leave(night)
+      if(!s.horizon.homebound||s.horizon.jumpAge<6.78)exitFlight?.leave(night)
+      engines(null)
       race.hide()
       if(!s.preview)showEngines({...s,power:s.horizon.power||+s.horizon.burn,rcs:s.horizon.steer},art.ship,null,0,false)
       horizon.draw(s.horizon,dt,Scene.cinematics&&!still,replayView,s.preview)
@@ -329,7 +334,8 @@ export function play({renderer,camera,world,art,light,render,dark}){
         delugeTime:s.phase==='ready'?countdown-3:ascent||s.phase==='coast'?s.time:null,
         touchdown:landed?s.stageTime:handoff?(s.recoveryTime??0)+s.stageTime:null},t)
       if(air){
-        staging=prepareExit().update(s,t,night,y,profile,attitude)
+        const tracking=cinema&&!still&&(!replayView||replayView==='cinematic')
+        staging=prepareExit().update(s,t,night,y,profile,attitude,tracking)
       }
       if(!handoff&&art.root.visible)art.update(still?2.5:t,climbing?s.h:0)
     }

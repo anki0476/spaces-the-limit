@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {stepHorizon,createHorizon,retryRescue} from 'horizon-physics'
-import {newDrive,spool} from 'jump-drive'
+import {newDrive,spool,passageTick} from 'jump-drive'
 
 // The transit is a cinematic coast, outside the local gravity-well model.
 // Rescue fuel and the local clock start on arrival.
@@ -21,21 +21,14 @@ export function createFlight(arrived=false,previous){
 export function navigate(h,burn,steer,dt,skip=false){
   if(!h.arrived){
     if(h.stage==='ready')return spool(h,dt)
-    // Keep the cameras, sound and shaders on one curve. Compress the
-    // central tunnel into a burst and slow down as Vesper comes into view.
-    h.transitElapsed=skip?6:Math.min(6,h.transitElapsed+dt)
-    h.stageTime=h.transitElapsed
-    h.jumpAge=h.stageTime+3*T.MathUtils.smoothstep(h.stageTime,2.82,4.1)
-    h.burn=h.jumpAge<6.86
-    if(h.jumpAge<animationEnd-1e-6)return
-    h.jumpAge=animationEnd
+    if(!passageTick(h,dt,skip))return
     h.arrived=true
     h.stage='approach'
     h.stageTime=0
     h.burn=false
     return
   }
-  stepHorizon(h,burn,steer,dt)
+  stepHorizon(h,burn,steer,dt,skip)
 }
 
 const vertex=`
@@ -262,7 +255,10 @@ export function jumpEffect(scene){
   layer.add(surface);streams(layer,u);scene.add(layer)
   return (h,camera)=>{
     const t=h.jumpAge
-    layer.visible=h.stage==='jump'&&t>.6&&t<7.42
+    layer.visible=(h.stage==='jump'||h.stage==='homeJump')&&t>.6&&t<7.42
+    // Earth's volumetric clouds are transparent. Composite the exit over
+    // them so only the expanding aperture reveals the destination.
+    layer.renderOrder=h.stage==='homeJump'&&t>=6.78?1:0
     web.visible=t<3.9
     u.time.value=t
     u.aspect.value=camera.aspect
@@ -271,5 +267,6 @@ export function jumpEffect(scene){
     // far-plane overlay lets the planet's depth buffer punch through it.
     const p=camera.projectionMatrix.elements
     u.gateDepth.value=p[14]/160-p[10]
+    return layer
   }
 }

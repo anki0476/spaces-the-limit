@@ -62,6 +62,12 @@ withPair(async({player,screen,equip,advance,next,frame,wait,shot,init})=>{
       },keyFor(m))
       for(const time of tape)await seek(time+.01)
     }
+    if(m===5){
+      assert.match(await player.textContent('#rpSlow'),/Earth landing/)
+      await seek(91)
+      assert.match(await player.textContent('#rpSlow'),/Nix landing/)
+      await seek(1000)
+    }
     await click('#rpSlow')
     await frame()
     assert.equal(await player.textContent('#rpRate'),'0.25×')

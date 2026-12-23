@@ -1,6 +1,7 @@
 // Film an isolated payload launch through booster recovery. The same
 // production cameras follow the stage, satellite and booster as in play.
 // No input, scoring, ghost, sound or spectator paths run for this flight.
+import {DISC_ARM} from './horizon-physics.js'
 const invitation=8,flightDuration=37,rescueDuration=15
 const showcase={id:'00',name:'PINE RIDGE',country:''}
 export function demonstration(sim){
@@ -75,11 +76,15 @@ export function rescuePreview(api,dt){
     const lead=h.target-h.x-.14*h.vx
     let steer=Math.abs(lead)>.063?Math.sign(lead):0
     let burn=h.stage==='approach'||h.stage==='escape'
-    if(h.stage==='ready'){
+    if(h.stage==='ready'||h.stage==='homeDrive'){
       const t=h.driveAge-(h.drivePhase==='purple'?1.70:0)
       const tap=h.drivePhase!=='red'&&((t>=.1&&t<.17)||(t>=.24&&t<.31))
       if(tap&&!pressed)api.drivePress(h,i/fps)
       pressed=tap
+    }else if(h.stage==='earthLanding'){
+      const cue=api.landingCue(h)
+      steer=cue.steer
+      burn=cue.urgent
     }else if(h.stage==='landing'){
       const drift=h.offset+.65*h.drift,v=-h.vy
       steer=Math.abs(drift)>1.25?-Math.sign(drift):0
@@ -89,11 +94,16 @@ export function rescuePreview(api,dt){
       burn=h.armed&&(elapsed<.067||elapsed>=.14)
       if(burn&&!pressed)api.escapePress(h,i/fps)
       pressed=burn
+    }else if(h.stage==='plunge'){
+      const t=h.stageTime-DISC_ARM
+      burn=t>=.18&&t<.25||t>=.33&&t<.4
+      if(burn&&!pressed)api.escapePress(h,i/fps)
+      pressed=burn
     }
     for(let j=0;j<steps;j++)api.step(h,burn,steer,dt)
   }
   if(h.stage!=='won')return null
-  const {jump,approach,landing,boarding,deck,escape,won}=start
+  const {jump,approach,landing,boarding,deck,escape,plunge,breakout,homeDrive,homeJump,earthEntry,earthLanding,won}=start
   // Keep the portal exit continuous, then cut on the debris pass, landing
   // flare, hatch closure and escape burn. Cut times are in reel seconds.
   const cuts=[
@@ -102,7 +112,11 @@ export function rescuePreview(api,dt){
     [7.2,approach+9*fps,approach+13*fps,'Through the debris'],
     [9.3,Math.max(landing,boarding-3*fps),boarding,'Land on Nix'],
     [11.7,boarding,deck,'Rescue Mira'],
-    [13.7,escape,escape+2*fps,'Nitro escape'],
+    [12.15,escape,escape+fps,'Lift off'],
+    [12.65,plunge+fps,breakout,'Vesper plunge'],
+    [13.35,breakout,homeDrive,'Nitro escape'],
+    [14.05,homeJump+2*fps,earthEntry,'Earthbound'],
+    [14.5,earthLanding-fps,won,'Pine Ridge'],
     [rescueDuration,won+fps,frames.length-1,'Crew rescued']
   ]
   // The engine tracks camera drift by craft identity. Keep one object for

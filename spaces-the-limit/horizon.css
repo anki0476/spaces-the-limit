@@ -12,6 +12,7 @@
 #rescueClock i{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(var(--left))}
 #rescueClock.warning{color:#ffbe6a!important}
 #rescueClock.urgent{color:#ff9079!important}
+#rescueClock.disc{background:#060b19a3;box-shadow:0 0 12px 7px #060b19a3;border-radius:3px}
 @media(max-width:700px){
   .deepSpace:not(.selecting) #rescueClock:not([hidden]){top:calc(var(--top) + var(--tool) + 1.4vh);left:auto;right:var(--edge);width:min(42vw,168px);gap:4px 5px}
   #rescueClock b{font-size:1.26em}
@@ -53,6 +54,7 @@
 }
 #horizonRadio{max-width:min(38vw,370px);text-align:right;text-wrap:balance}
 #horizonRadio.mira::before{content:'MIRA';color:#ffcb85}
+.deepSpace:has(#burn.nitro,#rescueClock.disc) :is(#horizonRadio,.flight-status){text-shadow:0 1px 3px #03060f,0 0 8px #03060f,0 0 16px #03060f}
 @media(max-width:700px){#horizonRadio{max-width:89vw}}
 #horizonRadio::before{content:'COMMS';color:#8deded;letter-spacing:.14em;font-size:.78em;margin-right:.83em}
 .deepSpace :is(#drift,#telemetry){font-variant-numeric:tabular-nums}
@@ -60,6 +62,7 @@
 .deepSpace #burn.escapeBurn{background:#ffba65;color:#091629;border-color:#ffce8c;text-shadow:none}
 .deepSpace #burn.escapeBurn:active,.deepSpace #burn.escapeBurn.held{background:white}
 .deepSpace #burn.nitro{background:#7c32c8;color:white;border-color:#e7bcff;box-shadow:0 0 22px #ac48ff99}
+#bells.nitro circle.lit{fill:#cb86ff;stroke:#eed7ff;filter:drop-shadow(0 0 3px #9c36ff)}
 .deepSpace .notice{text-shadow:0 1px 7px #000b}
 .deepSpace.closing .deck{visibility:hidden}
 .deepSpace.prejump .deck .readings,.deepSpace.prejump .systems,.deepSpace.prejump .side{display:none}

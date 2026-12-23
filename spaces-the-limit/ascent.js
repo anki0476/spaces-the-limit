@@ -68,6 +68,16 @@ function staging(parent,ship){
 }
 const rollAxis=new T.Vector3(0,0,1)
 
+// Anchor the exposure to the flight, so a replay seek and a booth cut
+// reproduce the same light. At cutoff the staging clock drops to 1x.
+function solarFlare(s){
+  if(s.phase==='staging')return 1-ease(s.stageTime,0,1.2)
+  if(s.phase!=='ascent'&&!(s.mission===1&&s.phase==='coast'))return 0
+  const height=s.h/Flight.KARMAN
+  const rise=ease(height,s.mission===1?.66:.81,1)
+  return rise*(1-ease(height,1,1.95))*ease(s.vy,0,460)
+}
+
 // The launch pad, watershed, land atlas and weather have permanent positions
 // in this frame. Move the entire frame relative to the full-size vehicle.
 // A bounded camera-relative scale keeps the depth buffer precise at apogee.
@@ -112,7 +122,7 @@ export function earthFlight(world,art){
     ship.nose.rotation.set(0,.08,0)
     world.fog.color.copy(world.background)
   }
-  function update(s,t,night,y,profile,attitude){
+  function update(s,t,night,y,profile,attitude,tracking){
     active=true
     layer.visible=true
     const h=s.h,base=1.025+y
@@ -158,7 +168,7 @@ export function earthFlight(world,art){
     }
     const fog=world.fog.color
     fog.copy(world.background).lerp(horizon,ease(h,130,2700)*(1-night)).lerp(midnight,night)
-    skyPass(h,base,t,night,frame,R,fog)
+    skyPass(h,base,t,night,frame,R,fog,tracking?solarFlare(s):0)
     return staging
   }
   return {update,leave,hills,comets}

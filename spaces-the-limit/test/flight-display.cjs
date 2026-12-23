@@ -122,7 +122,7 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
     const render=Scene.horizon.draw
     window.rescueCuts=[]
     Scene.horizon.draw=(h,...args)=>{
-      window.rescueCuts.push([h.stage,h.crew,h.nitro>0])
+      window.rescueCuts.push([h.stage,h.crew,h.nitro>0,h.discFired])
       return render(h,...args)
     }
     CanvasRenderingContext2D.prototype.fillText=function(...args){
@@ -140,7 +140,9 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
     [29900,'Engine','Pad tracker'],[31700,'Onboard','Onboard'],[35700,'Brake',''],
     [40000,'Booster','Landing'],[42000,'Booster','Callsign'],[44200,'Booster','Pine Ridge'],
     [45900,'Open the portal',''],[48500,'Vesper approach',''],[51300,'Through the debris',''],
-    [53800,'Land on Nix',''],[55600,'Rescue Mira',''],[57700,'Nitro escape',''],[59600,'Crew rescued','']
+    [53800,'Land on Nix',''],[55600,'Rescue Mira',''],[56900,'Lift off',''],
+    [57400,'Vesper plunge',''],[57700,'Nitro escape',''],[58700,'Earthbound',''],
+    [59250,'Pine Ridge',''],[59600,'Crew rescued','']
   ]){
     await draw('reel-'+t,t-previous)
     previous=t
@@ -149,7 +151,7 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
     const camera=await text('camera')
     assert(cam?camera.includes(cam):camera==='',t+' expected '+cam+' got '+camera)
     assert(await p.evaluate(()=>flight.phase==='ready'&&!flight.time&&flight.fuel===flight.cap))
-    if(t===20400||t===42000||t===48500||t===55600){
+    if(t===20400||t===42000||t===48500||t===55600||t===57700){
       await resize(390,844)
       await draw('reel-mobile-'+t,1)
       previous++
@@ -159,8 +161,10 @@ withPair(async({player:p,screen,frame,shot,equip,advance,next,rows,wait})=>{
   }
   const ink=await p.evaluate(()=>window.ink.join(' '))
   const cuts=await p.evaluate(()=>window.rescueCuts)
-  assert.deepEqual([...new Set(cuts.map(c=>c[0]))],['jump','approach','landing','boarding','escape','won'])
+  assert.deepEqual([...new Set(cuts.map(c=>c[0]))],['jump','approach','landing','boarding','escape','plunge','breakout','homeJump','earthLanding','won'])
   assert(cuts.some(([stage,crew,nitro])=>stage==='escape'&&crew&&nitro))
+  assert(cuts.some(([stage,crew,,fired])=>stage==='plunge'&&crew&&!fired))
+  assert(cuts.some(([stage,crew,,fired])=>stage==='breakout'&&crew&&fired))
   assert.match(ink,/PINE RIDGE/)
   assert(!ink.includes('DEMO'))
   await draw('reel-loop',60100-previous)

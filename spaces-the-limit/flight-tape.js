@@ -22,7 +22,8 @@ export function recorder(){
     if(s.success&&s.phase==='done'){
       const target=s.mission===5?'boarding':'done'
       const hit=frames.findLast(f=>f.edge&&(f.state.horizon?.stage??f.state.phase)===target)
-      return {version:1,mission:s.mission,frames,impact:hit?.at??at,end:at+2.4}
+      const breakout=s.mission===5?frames.findLast(f=>f.edge&&f.state.horizon?.stage==='breakout')?.at:undefined
+      return {version:1,mission:s.mission,frames,impact:hit?.at??breakout??at,breakout,end:at+2.4}
     }
   }
   return {record}
@@ -57,7 +58,21 @@ export function sample(tape,at){
   return s
 }
 
-export function highlight(tape){
+export function highlight(tape,moment){
+  // Fit the spectacular burn and the actual finish into the spectator
+  // window. Keep the full jump, waiting time and retries in the pilot tape.
+  if(moment==='disc'&&tape.breakout!=null){
+    const start=Math.max(0,tape.breakout-2.5)
+    const end=Math.min(tape.end,tape.frames.at(-1).at+1)
+    const frames=tape.frames.filter(f=>f.at>=start-.15)
+    const exit=frames.find(f=>f.state.horizon?.homebound)
+    if(!exit||end-start<=16)return {...tape,frames,start,end}
+    const cut=Math.min(start+8,exit.at)
+    const finish=frames.findIndex(f=>f.at>=end-8)
+    const skip=frames[finish].at-cut
+    const approach=frames.slice(finish).map((f,i)=>({...f,at:f.at-skip,edge:!i||f.edge}))
+    return {...tape,frames:frames.filter(f=>f.at<cut).concat(approach),start,end:end-skip}
+  }
   const from=Math.max(0,tape.impact-3.5)
   return {...tape,frames:tape.frames.filter(f=>f.at>=from-.15&&f.at<=tape.impact+1.8),
     start:from,end:Math.min(tape.end,tape.impact+1.8)}

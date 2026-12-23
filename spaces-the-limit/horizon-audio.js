@@ -1,4 +1,4 @@
-import {landingCue,deadline,PANEL_TIMES} from 'horizon-physics'
+import {landingCue,deadline,discReady,PANEL_TIMES} from 'horizon-physics'
 import {HIGH} from 'jump-drive'
 // An onboard sonification of the gravity well. Use the game's effects bus
 // so the radio mixer can duck the entire soundscape during transmissions.
@@ -114,8 +114,22 @@ function instrument(ac,fx,noise,jumping){
     if(now<next)return
     next=now+1/30
     if(jumping){
-      if(h.stage==='ready')return charge(h,now)
+      if(h.stage==='ready'||h.stage==='homeDrive')return charge(h,now)
       return jump(h.jumpAge,now)
+    }
+    if(h.stage==='plunge'||h.stage==='breakout'){
+      // Fall in pitch while the disc sweeps past more and more rapidly.
+      // Reverse the bend on ignition, letting the motor die with its charge.
+      const lit=h.stage==='breakout',u=h.progress
+      const pulse=.5+.5*Math.sin(h.stageTime*4+u*u*38)
+      const tone=lit?41+39*u:59-24*u,pressure=lit?h.discCharge:.4+.6*u
+      bass(tone,.082+pressure*(.075+.047*pulse),now)
+      drone(2*tone+4*pressure,.029+.048*pressure,now)
+      halo(tone*(lit?4:3.16),.021+.024*pressure,now)
+      wind.frequency.setTargetAtTime(lit?850+1260*u:350+1040*u+270*pulse,now,.052)
+      air.gain.setTargetAtTime(.045+pressure*(lit?.28:.11+.09*pulse),now,.04)
+      out.gain.setTargetAtTime(1,now,.065)
+      return
     }
     const d=h.depth,fall=h.stage==='lost'?Math.min(1,h.stageTime/1.7):0
     const pull=55*(1-.28*d*d-.09*h.stress)*(1-.48*fall)
@@ -150,7 +164,7 @@ export function makeHorizonAudio(){
     const expired=terminal&&h.stageTime>2.5
     const audible=h&&ac&&!muted&&!document.hidden&&!expired
     // Drop the jump's entire graph on skip, including its stereo voices.
-    const jumping=h?.stage==='jump'||h?.stage==='ready'&&!h.arrived
+    const jumping=h?.stage==='jump'||h?.stage==='ready'&&!h.arrived||h?.stage==='homeDrive'||h?.stage==='homeJump'
     if(!audible||flight!==h||jumping!==wasJumping){
       synth?.stop()
       synth=null
@@ -169,7 +183,7 @@ export function makeHorizonAudio(){
     function call(id,text,rank=2){
       // Attach link quality to this call only. Restore a clean link on
       // escape and leave booster guidance and all other routes untouched.
-      const loss=stage==='lost'?1:!h.arrived||stage==='won'?0:
+      const loss=h.homebound?0:stage==='lost'?1:!h.arrived||stage==='won'?0:
         stage==='escape'?Math.min(1,h.depth*1.1):Math.min(1,.65+.32*h.depth+.16*h.stress)
       if(say(id,rank,loss)===false)return
       caption=text;until=t+1.85;nextCall=t+3.5
@@ -180,7 +194,9 @@ export function makeHorizonAudio(){
         call('horizonView','Look at that view!',1)
       }else if(stage==='entry'){
         call('coast','Engine cutoff confirmed.',1)
-      }else if(stage==='landing'){
+      }else if(stage==='earthEntry'){
+        call('entry','Atmospheric entry.',2)
+      }else if(stage==='landing'||stage==='earthLanding'){
         open=false
         synth?.ping(520,380,.13,.45)
       }else if(stage==='boarding'){
@@ -192,6 +208,12 @@ export function makeHorizonAudio(){
         synth?.ping(64,178,.24,1.35)
         synth?.ping(110,220,.115,1.05,.14)
         nextCall=t+1.1
+      }else if(stage==='plunge'){
+        warning=0
+        synth?.ping(165,44,.16,1.1)
+      }else if(stage==='breakout'){
+        synth?.ping(105,39,.2,.52)
+        synth?.ping(110,330,.09,.68,.06)
       }else if(stage==='won'){
         for(const [i,f] of [220,330,440,554,659].entries())synth?.ping(f,f,.12,1.27,i*.115)
         call('success5','Oh, you brought her home!',4)
@@ -200,8 +222,15 @@ export function makeHorizonAudio(){
         if(h.capture!=='mira')call('horizonLost','We lost the vehicle.',4)
       }
     }
-    const second=Math.ceil(deadline(h))
-    if(!terminal&&stage!=='boarding'&&second<=5&&second!==warning){
+    const second=Math.ceil(deadline(h)-1e-9)
+    if(stage==='plunge'&&!warning){
+      // Save the first two notes for the exact moment a double tap can fire.
+      if(discReady(h)){
+        warning=second
+        synth?.ping(660,660,.14,.19)
+        synth?.ping(990,990,.13,.25,.15)
+      }
+    }else if(!terminal&&stage!=='boarding'&&second>0&&second<=5&&second!==warning){
       warning=second
       synth?.ping(920,720,.12,.21)
     }
@@ -222,7 +251,7 @@ export function makeHorizonAudio(){
         synth?.ping(f*1.5,f*1.5,.11,.55,.12)
       }
     }
-    if(stage==='landing'&&landingCue(h).urgent&&!open){
+    if((stage==='landing'||stage==='earthLanding')&&landingCue(h).urgent&&!open){
       open=true
       call('brake','Hold brake.',3)
       synth?.ping(640,640,.19,.37)

@@ -77,6 +77,11 @@ async function check(browser){
       const name=document.getElementById('camera').textContent
       if(name&&name!==shots.at(-1))shots.push(name)
       if(flight.time<3.15)return // Launch lenses intentionally frame partial views.
+      const exposure=scene.getObjectByName('Scattering over Earth').material.uniforms.exposure.value
+      track('flare',exposure)
+      if(exposure&&(flight.h<.65*Flight.KARMAN||flight.vy<=0||flight.separated))
+        throw Error('Sun flare outside the outbound crossing at '+at)
+      if(previous)track('flareStep',Math.abs(exposure-previous.exposure))
       camera.updateMatrixWorld()
       inspectEarth(scene,camera,at)
       body.updateWorldMatrix(true,true)
@@ -148,7 +153,7 @@ async function check(browser){
         track('pitch',angle.angleTo(previous.angle))
         track('screen',point.distanceTo(previous.point))
       }
-      previous={point,eye,fov,aim,angle,base,name}
+      previous={point,eye,fov,aim,angle,base,name,exposure}
     }
     renderer.render=(scene,camera)=>{
       if(scene.isScene&&camera.isPerspectiveCamera)inspect(scene,camera)
@@ -157,7 +162,10 @@ async function check(browser){
     let frame=0,last=-60,separation=0
     const held=new Set()
     window.sample=(seconds,after)=>{
-      const pending=()=>after&&!separation||frame<(after?separation:0)+Math.round(seconds*30)
+      // Finish the pad shot by altitude. The switch to the cropped onboard
+      // view at 180 m depends on the trajectory, not a fixed flight time.
+      const pending=()=>seconds==='pad' ? flight.phase!=='entry'||flight.h>185 :
+        after&&!separation||frame<(after?separation:0)+Math.round(seconds*30)
       while(pending()){
         if(frame>=1200)throw Error('Missing separation')
         const {burn,dir}=choose(flight,frame,last)
@@ -179,9 +187,9 @@ async function check(browser){
       return {frame,separation,phase:flight.phase,max,when,limb,shots,zoom}
     }
   })
-  const climb=solo?[3.15,4,5,6,7,8,9,10,10.5,11,12,13,14,14.6,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29.5]:[3.15,4.5,5.5,6.5,7.5,8.5,9.5,11,12.5,14,15.5,16.25]
+  const climb=solo?[3.15,4,5,6,7,8,9,10,10.5,11,12,13,14,14.6,15,16,17,18,19,20,21,22,23,24,25,26,'pad']:[3.15,4.5,5.5,6.5,7.5,8.5,9.5,11,12.5,14,15.5,16.25]
   climb.unshift(.55,1.5,2.5,3.5,3.8,4.2)
-  const split=solo?[]:[0,.35,.85,1.35,1.9,2.35,2.7,3.2,3.7,6,8,10,11.5,13,14.7,15.7]
+  const split=solo?[]:[0,.35,.85,1.35,1.9,2.35,2.7,3.2,3.7,6,8,10,11.5,13,14.7,'pad']
   let n=0,result
   for(const [after,times] of [[false,climb],[true,split]]){
     for(const time of times){
@@ -192,6 +200,9 @@ async function check(browser){
   }
   console.log(viewport,result)
   assert.equal(result.phase,'entry')
+  if(reduced)assert.equal(result.max.flare,0)
+  else assert.ok(result.max.flare>(night?.45:.97),'Missing flare at the edge of space')
+  assert.ok(result.max.flareStep<.15,'Exposure jumped at '+result.when.flareStep+'s')
   const pad=['Range','Gantry','Pad','01  /  Ignition','Engine cluster','02  /  Tower','03  /  Tracking']
   const separation=['Hull cam','Aft cam','Deployment']
   const entry=['Reentry chase','Pad tracker']

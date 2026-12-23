@@ -64,7 +64,7 @@ The read-only display follows the booth’s current mission, pilot and rocket. I
 
 ### Flight replay
 
-Choose **Replay** on a successful result in any mission. The timeline starts at ignition and includes checkpoint attempts. Drag to seek, use the arrow keys to skip five seconds, or press Space to pause and resume. Switch between **Cinematic**, **Onboard** and **Ground track**. The tracker follows the payload in transit and watches from the destination on final approach. Handoffs and the portal use the shared cinematic shot. **Touchdown**, **Docking** or **Nix landing** jumps to the final approach at quarter speed. Escape returns to the previous screen.
+Choose **Replay** on a successful result in any mission. The timeline starts at ignition and includes checkpoint attempts. Drag to seek, use the arrow keys to skip five seconds, or press Space to pause and resume. Switch between **Cinematic**, **Onboard** and **Ground track**. The tracker follows the payload in transit and watches from the destination on final approach. Handoffs and the portal use the shared cinematic shot. **Touchdown** or **Docking** jumps to the final approach at quarter speed. In Event Horizon, the shortcut switches from **Nix landing** to **Earth landing** once you clear the disc. Escape returns to the previous screen.
 
 In the booth, **Replay leading flight** opens the current daily winner from the mission leaderboard or the leading pilot’s details. Only newly recorded flights have replays. Each mission keeps one winning recording locally in IndexedDB, replaced when a new leader takes first place. If storage is unavailable it stays in memory for this session. The recording includes the rocket design, markings and flight state. It contains no certificate photo. Playback cannot submit scores or replace the ghost.
 
@@ -78,7 +78,7 @@ Abandoned setup, leaderboard, pause and booster handoff screens reset after 90 s
 
 If the browser loses its 3D graphics context during flight, the game pauses. Wait for the image to return, then resume with **P** or the on-screen control. The ordinary booth pause timeout still applies.
 
-After 30 seconds on a fresh, untouched booth pad, a 60-second loop begins. The first seven seconds feature today's leading rocket and record, or the 100 km opening target if there is no record. A one-second close-up shows the pad water jets before ignition. The next 37 seconds follow a rocket marked **PINE RIDGE** through launch, satellite deployment, atmospheric reentry and booster recovery. The last 15 seconds show the Event Horizon jump, the approach to Vesper, Mira's rescue on Nix and the nitro escape. This silent 3D preview runs independently of player flights, ghost recordings, scores and the spectator display.
+After 30 seconds on a fresh, untouched booth pad, a 60-second loop begins. The first seven seconds feature today's leading rocket and record, or the 100 km opening target if there is no record. A one-second close-up shows the pad water jets before ignition. The next 37 seconds follow a rocket marked **PINE RIDGE** through launch, satellite deployment, atmospheric reentry and booster recovery. The last 15 seconds show the Event Horizon jump, the approach to Vesper, Mira's rescue on Nix, the Nitro escape and the return to Pine Ridge. This silent 3D preview runs independently of player flights, ghost recordings, scores and the spectator display.
 
 Reduced motion or disabling **Rollout & flight cameras** keeps the invitation on the pad. Tap the screen or press Space at any point to return to setup. That first input wakes the booth without starting a launch.
 
@@ -102,7 +102,7 @@ The benchmark is fixed at launch. A visitor must exceed that altitude and land s
 
 Switch missions with the tabs or left and right arrows. Altitude Run ranks safe flights by height. Each other board ranks successful flights by the **shortest T+ time**, displayed as minutes, seconds and hundredths. Equal hundredths share the same rank. Only the fastest run in each pilot session stays on that board, along with its rocket and flag. A host can pin a verified time in each mission. Beat that time to beat the pro.
 
-Time runs from ignition through booster recovery to touchdown, docking or escape with Mira. The clock includes the handoff, failed attempts and waiting for a checkpoint retry. Rollout, countdown and paused time are excluded. A full launch restart starts a new attempt. A failed flight never replaces an existing record. The campaign shows personal bests on the mission selector separately from the daily booth records.
+Time runs from ignition through booster recovery to touchdown, docking or a safe return to Pine Ridge with Mira. The clock includes the handoff, failed attempts and waiting for a checkpoint retry. Rollout, countdown and paused time are excluded. A full launch restart starts a new attempt. A failed flight never replaces an existing record. The campaign shows personal bests on the mission selector separately from the daily booth records.
 
 **Flying a faster time**
 
@@ -150,7 +150,7 @@ Hold Space or the launch button through the three-second countdown to lift off. 
 2. **Mars delivery** — Fly the ascent and transfer below. Land at Ares Base against a crosswind. Watch the rover deploy on success.
 3. **ISS rendezvous** — Fly the crew capsule through two orbital gates. Steer toward the port and use opposite thrust to stop drift. Tap to slow to 0.55 m/s or less. If you stop or back away, a tap pulses forward.
 4. **Moon landing** — Fly the lunar transfer. With no drag or wind, use opposite steering input to cancel drift. Brake in short pulses in the lower gravity.
-5. **[Event Horizon](RESCUE.md)** — Rescue Mira from Nix, then escape Vesper. Land within 35 seconds of arrival and clear 500 m within 20 seconds of boarding. Double-tap thrust during escape for a single Nitro Boost.
+5. **[Event Horizon](RESCUE.md)** — Rescue Mira from Nix and bring her back to Pine Ridge. Land within 35 seconds of arrival and clear 500 m within 20 seconds of boarding. A double-tap during the climb gives an optional boost. In the disc, release thrust, wait for the purple cue and double-tap again to fire emergency Nitro. Steer with A/D to get out faster. Repeat the purple-to-red jump sequence to reach Earth. At 68 m take control, steer onto Pad 01 and brake to 5 m/s or slower.
 
 In Altitude Run the rocket stays intact past 100 km. Flight time speeds up above Pine Ridge and returns to real time for the final 180 m. The T+ clock still shows your play time. For a high flight, watch for **Release now** around T+10 s and leave about 26% fuel for landing. Start tapping the brake when you reach the displayed braking altitude, typically 46 m after a high flight. Short hops need less braking distance.
 

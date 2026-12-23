@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {newDrive,drivePress,spool}=require('../jump-drive.js')
-const {createHorizon,escapePress}=require('../horizon-physics.js')
+const {createHorizon,escapePress,DISC_ARM}=require('../horizon-physics.js')
 const dt=1/120
 const make=()=>({...newDrive(),stage:'ready',arrived:false,fuel:100,time:0,nitroUsed:false})
 function ticks(h,n){
@@ -21,7 +21,7 @@ function shift(h,n){
 
 // The browser delivers milliseconds, converted to seconds in game.press.
 // Exercise a full shift as well as both endpoints of a long booth day.
-for(const stage of ['idle','purple','escape']){
+for(const stage of ['idle','purple','escape','plunge']){
   test(stage+' accepts exactly 350 ms at every booth uptime and rejects later taps',()=>{
     for(const start of [0,1000,1234.5,60000,600000,3600000,7200000,28800000,86400000]){
       for(const gap of [349.999,350,350.0001,350.001]){
@@ -30,15 +30,15 @@ for(const stage of ['idle','purple','escape']){
         if(stage==='purple'){
           ignite(h)
           ticks(h,192)
-        }else if(stage==='escape'){
-          Object.assign(h,createHorizon(),{stage:'escape',crew:true})
+        }else if(stage==='escape'||stage==='plunge'){
+          Object.assign(h,createHorizon(),{stage,crew:true,armed:true,stageTime:stage==='plunge'?DISC_ARM+.1:0})
           press=escapePress
         }
         press(h,start/1000)
         assert.equal(h.nitroUsed,false)
         if(stage==='purple')ticks(h,42)
         press(h,(start+gap)/1000)
-        const success=stage==='escape'?h.nitroUsed:h.drivePhase===(stage==='idle'?'purple':'red')
+        const success=stage==='plunge'?h.discFired:stage==='escape'?h.nitroUsed:h.drivePhase===(stage==='idle'?'purple':'red')
         assert.equal(success,gap<=350,'start '+start+' ms, interval '+gap+' ms')
       }
     }

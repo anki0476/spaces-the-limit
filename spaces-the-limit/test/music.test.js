@@ -22,6 +22,12 @@ test('music follows actual mission phases, including aborted countdowns and boos
     [{phase:'rescue',horizon:{stage:'landing'}},'final'],
     [{phase:'rescue',horizon:{stage:'boarding'}},'dock'],
     [{phase:'rescue',horizon:{stage:'escape'}},'launch'],
+    [{phase:'rescue',horizon:{stage:'plunge'}},'plunge'],
+    [{phase:'rescue',horizon:{stage:'breakout'}},'breakout'],
+    [{phase:'rescue',horizon:{stage:'homeDrive'}},'space'],
+    [{phase:'rescue',horizon:{stage:'homeJump'}},'jump'],
+    [{phase:'rescue',horizon:{stage:'earthEntry'}},'entry'],
+    [{phase:'rescue',horizon:{stage:'earthLanding'}},'final'],
     [{phase:'done',success:false},'loss'],[{phase:'done',success:true},'landing']
   ]){
     assert.equal(musicCue(Object.freeze(state)),cue)
@@ -45,7 +51,8 @@ test('apogee stays in the space cue until the atmospheric crossing',()=>{
 test('musical transitions carry a shared note through any outgoing bar',()=>{
   for(const [from,to] of [['title','countdown'],['countdown','launch'],['launch','space'],
     ['space','entry'],['entry','final'],['final','landing'],['landing','space'],
-    ['space','dock'],['dock','landing'],['jump','horizon']]){
+    ['space','dock'],['dock','landing'],['jump','horizon'],
+    ['launch','plunge'],['plunge','breakout'],['breakout','landing']]){
     for(let bar=0;bar<8;bar++){
       const link=sharedTone(from,bar,to)
       assert.ok(link&&Number.isFinite(link.key),from+' to '+to+' in bar '+bar)
@@ -57,7 +64,7 @@ test('musical transitions carry a shared note through any outgoing bar',()=>{
 test('each stage has a distinct arrangement before the first bar ends',()=>{
   const parts=cue=>new Set(scoreBar(cue,0).map(n=>n.voice))
   const hooks={title:'felt',countdown:'rim',launch:'brass',space:'chime',
-    entry:'pulse',final:'heartbeat',landing:'shimmer',horizon:'abyss'}
+    entry:'pulse',final:'heartbeat',landing:'shimmer',horizon:'abyss',plunge:'fall',breakout:'horn'}
   for(const [cue,voice] of Object.entries(hooks))assert.ok(parts(cue).has(voice),cue)
   for(const cue of ['space','final','landing','dock'])assert.ok(!parts(cue).has('drum'))
 })

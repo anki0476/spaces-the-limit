@@ -44,8 +44,19 @@ test('the rescue highlight uses Nix touchdown even if the portal was skipped',()
   }
   Object.assign(s.horizon,{stage:'boarding',alt:0})
   r.record(s,DT)
-  s.horizon.stage='escape'
+  Object.assign(s.horizon,{stage:'escape',crew:true})
   for(let i=0;i<1200;i++)r.record(s,DT)
+  Object.assign(s.horizon,{stage:'plunge',discCharge:1,discFired:false})
+  for(let i=0;i<420;i++)r.record(s,DT)
+  Object.assign(s.horizon,{stage:'breakout',discFired:true})
+  for(let i=0;i<480;i++){
+    s.horizon.discCharge=1-i/480
+    r.record(s,DT)
+  }
+  for(const stage of ['homeDrive','homeJump','earthEntry','earthLanding']){
+    Object.assign(s.horizon,{stage,homebound:true})
+    for(let i=0;i<600;i++)r.record(s,DT)
+  }
   s.horizon.stage='won'
   s.phase='done'
   s.success=true
@@ -55,7 +66,17 @@ test('the rescue highlight uses Nix touchdown even if the portal was skipped',()
   assert.equal(sample(clip,4.9).horizon.stage,'landing')
   assert.ok(clip.end<tape.end-5)
   assert.ok(clip.frames.length<120)
-  assert.equal(sample(tape,tape.end).horizon.stage,'won')
+  const burn=tape.frames.find(f=>f.edge&&f.state.horizon.stage==='breakout').at
+  const disc=highlight(tape,'disc')
+  assert.equal(disc.breakout,burn)
+  assert.equal(sample(disc,disc.start).horizon.stage,'plunge')
+  assert.equal(sample(disc,burn-DT).horizon.discFired,false)
+  assert.equal(sample(disc,burn).horizon.discFired,true)
+  assert.ok(Math.abs(sample(disc,burn+2).horizon.discCharge-.5)<1e-8)
+  assert.equal(sample(disc,disc.end).horizon.stage,'won')
+  assert.ok(disc.end-disc.start<=16)
+  assert.equal(sample(disc,disc.end-2).horizon.stage,'earthLanding')
+  assert.equal(sample(tape,tape.end-9).horizon.stage,'earthEntry')
 })
 
 test('a long idle interval stays bounded and preserves the finish',()=>{

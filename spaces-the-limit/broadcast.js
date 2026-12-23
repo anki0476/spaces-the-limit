@@ -12,7 +12,7 @@ export function broadcast(getPilot,getScores,getChallenge){
     const stage=paused?'paused':count?'countdown':s.phase
     const showLimit=!!plan?.showLimit&&!paused
     const cutoffLost=!!(showLimit&&plan.cutoffLost)
-    const drive=s.horizon?.stage==='ready'&&!s.horizon.arrived?s.horizon.drivePhase:null
+    const drive=s.horizon?.stage==='homeDrive'||s.horizon?.stage==='ready'&&!s.horizon.arrived?s.horizon.drivePhase:null
     const now=performance.now()
     // Compare the last transmission directly. Most frames need no packet.
     if(!force&&previous&&now<next&&previous.pilot===pilot&&previous.stage===stage&&
@@ -24,7 +24,8 @@ export function broadcast(getPilot,getScores,getChallenge){
     const packet={pilot,stage,mission:s.mission,success:s.success,result:s.result,challenge:getChallenge(),ghost:state.ghost,
       release:s.split?.label,
       rescue:s.horizon?.stage,drive,jumpSpeed:drive?Math.floor(100*s.horizon.driveSpeed):null,
-      peak:Math.floor(s.peak*10)/10,height:s.horizon?.alt??s.h,fuel:s.horizon?.fuel??100*s.fuel/s.cap,
+      discCharge:s.horizon?.stage==='breakout'?s.horizon.discCharge:null,
+      peak:Math.floor(s.peak*10)/10,height:s.horizon?.alt??s.h,fuel:s.horizon?.homeFuel??s.horizon?.fuel??100*s.fuel/s.cap,
       velocity:s.horizon?.vy??s.vy,time:s.time,cutoff:showLimit?plan.limitPct:null,cutoffLost}
     if(force||board!==previousBoard){
       packet.board=board
@@ -57,10 +58,14 @@ export function commentary(frame,board){
   }
   if(stage==='paused')return 'Flight paused'
   if(mission!==1){
-    if(frame.drive)return frame.drive==='idle'?'Double-tap to ignite':frame.drive==='miss'?'Shift missed · Recharging':
+    if(frame.drive)return frame.drive==='idle'?(frame.rescue==='homeDrive'?'Mira aboard · Open the return portal':'Double-tap to ignite'):frame.drive==='miss'?'Shift missed · Recharging':
       frame.jumpSpeed+'% jump speed'
+    if(stage==='rescue'&&frame.rescue==='breakout'&&Number.isFinite(frame.discCharge))
+      return 'Nitro Boost · '+Math.round(100*frame.discCharge)+'% left'
     if(stage==='rescue')return ({jump:'Jumping to Vesper',approach:'Mira’s beacon acquired',entry:'Approaching Nix',
-      landing:'Counter the pull of Vesper',boarding:'Mira is boarding',deck:'Mira aboard',escape:'Escape in progress'})[frame.rescue]||'Rescue mission'
+      landing:'Counter the pull of Vesper',boarding:'Mira is boarding',deck:'Mira aboard',escape:'Leaving Nix',
+      plunge:'Mira aboard · Falling into Vesper',breakout:'Boosting through the disc',
+      homeJump:'Jumping back to Earth',earthEntry:'Pine Ridge in sight',earthLanding:'Bring Mira home · Land at ≤ 5 m/s'})[frame.rescue]||'Rescue mission'
     if(stage==='ready')return board.pro?'Beat the pro’s time':'Fastest finish wins · Retries count'
     if(stage==='ascent')return 'Match the tilt for speed'
     if(stage==='staging')return 'Time the payload release'
@@ -80,10 +85,13 @@ export function commentary(frame,board){
 
 export function phaseLabel(frame){
   if(!frame)return 'Standby'
-  if(frame.stage==='done')return frame.success?(frame.mission===3?'Docked':frame.mission===5?'Escaped':'Touchdown'):'Flight ended'
+  if(frame.stage==='done')return frame.success?(frame.mission===3?'Docked':frame.mission===5?'Back on Earth':'Touchdown'):'Flight ended'
+  if(frame.rescue==='homeDrive'&&frame.drive==='idle')return 'Return portal'
   if(frame.stage==='rescue'&&frame.drive)return ({idle:'Earth orbit',purple:'Purple nitro',red:'Red nitro',miss:'Recharging'})[frame.drive]
   if(frame.stage==='rescue')return ({ready:'Distress call',jump:'Transit',approach:'Debris field',entry:'Nix orbit',
-    landing:'Descent',boarding:'Boarding',deck:'Hatch sealed',escape:'Escape burn'})[frame.rescue]||'Crew rescue'
+    landing:'Descent',boarding:'Boarding',deck:'Hatch sealed',escape:'Escape burn',
+    plunge:'Disc plunge',breakout:'Nitro escape',homeDrive:'Return portal',homeJump:'Earthbound',
+    earthEntry:'Earth reentry',earthLanding:'Pine Ridge'})[frame.rescue]||'Crew rescue'
   if(frame.stage==='coast'&&frame.velocity<0)return 'Descent'
   return phases[frame.stage]||'In flight'
 }

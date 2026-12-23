@@ -1,6 +1,6 @@
 // Nix is falling around Vesper. In its local frame we feel surface gravity
 // plus a changing tidal pull. Distances and forces are compressed for play.
-import {DOUBLE_TAP,isDoubleTap} from './jump-drive.js'
+import {DOUBLE_TAP,isDoubleTap,newDrive,drivePress,spool,passageTick} from './jump-drive.js'
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n))
 const smooth=t=>t*t*(3-2*t)
 const BELTS=[[.23,.44],[.48,-.45],[.72,.38]]
@@ -8,9 +8,27 @@ const GAP=.30, APPROACH=16, HEIGHT=72, CLEAR=500, LIFT=11.6
 const THRUST=8.1, FLOW=3.85, SUPPORT=4.4, CONTACT=4, DRIFT=2.7
 const ENTRY=5.4, BOARD=5.6
 const BOOST=2, MULTIPLIER=1.8
+export const DISC_LIMIT=7, DISC_ARM=3
+export const plungeDistance=u=>u*(.25+.75*u)
+export const discReady=h=>h.stage==='plunge'&&h.stageTime+1e-9>=DISC_ARM&&h.stageTime<DISC_LIMIT
 // Only distinct presses count. Keep the first ignition alive while the
 // pilot lifts their finger between taps on the pad.
 export function escapePress(h,now){
+  if(h.stage==='homeDrive')return drivePress(h,now)
+  if(h.stage==='plunge'){
+    // The emergency circuit comes online inside the disc. A lift pulse
+    // or the first half of an early pair can't fire it on the way in.
+    if(!discReady(h))return
+    if(!isDoubleTap(h.lastPress,now)){h.lastPress=now;return}
+    h.discFired=true
+    h.ignitionDepth=h.progress
+    h.lastPress=-Infinity
+    enter(h,'breakout')
+    h.speed=0
+    h.burn=true
+    h.power=1
+    return
+  }
   if(!h.crew||h.nitroUsed||!h.fuel||!(h.stage==='escape'||h.stage==='deck'&&h.armed))return
   if(h.stage==='deck')h.ignition=DOUBLE_TAP
   if(isDoubleTap(h.lastPress,now)){
@@ -22,6 +40,8 @@ export function escapePress(h,now){
 export const PANEL_TIMES=[1.18,2.11,3.04]
 export const RESCUE_LIMIT=35, ESCAPE_LIMIT=20
 export function deadline(h){
+  if(h.stage==='plunge')return Math.max(0,DISC_LIMIT-h.stageTime)
+  if(h.homebound||h.stage==='breakout'||h.stage==='won'||h.capture==='disc')return 0
   return Math.max(0,h.crew?ESCAPE_LIMIT-(h.time-h.deckTime):RESCUE_LIMIT-h.time)
 }
 
@@ -39,7 +59,9 @@ export function createHorizon(){
     reserve:escapeBudget(0,0),power:0,alt:0,vy:0,offset:0,drift:0,
     tide:0,pulse:0,landed:false,crew:false,armed:false,canCoast:false,approachFuel:0,
     padError:null,touchdown:null,deckFuel:0,siteTime:0,source:'',retry:'approach',
-    entryTime:0,deckTime:0,capture:'',stress:0,ignition:0,lastPress:-Infinity,nitro:0,nitroUsed:false}
+    entryTime:0,deckTime:0,capture:'',stress:0,ignition:0,lastPress:-Infinity,nitro:0,nitroUsed:false,
+    discFired:false,discCharge:1,ignitionDepth:0,discTime:null,
+    homebound:false,homeTime:0,homeFuel:null,homeLanded:false,homeError:null,homeTouchdown:null}
 }
 
 function enter(h,stage){
@@ -53,7 +75,7 @@ function fail(h,reason){
   h.reason=reason
   h.source=h.stage
   h.lossProgress=h.progress
-  h.retry=h.crew&&h.deckFuel>=escapeBudget(0,0)+2?'deck':
+  h.retry=h.stage==='earthLanding'?'earthEntry':h.stage==='plunge'?'plunge':h.crew&&h.deckFuel>=escapeBudget(0,0)+2?'deck':
     h.approachFuel>=escapeBudget(0,0)+12&&h.entryTime+ENTRY+8<RESCUE_LIMIT?'landing':'approach'
   enter(h,'lost')
 }
@@ -133,7 +155,29 @@ export function retryRescue(h,previous){
   h.fuel=h.approachFuel
   h.time=h.entryTime
   h.earthTime=h.entryEarth
-  if(previous.retry==='deck'){
+  if(previous.retry==='earthEntry'||previous.retry==='homeDrive'){
+    for(const k of ['padError','touchdown','deckFuel','deckTime','discTime','discFuel','ignitionDepth','nitroUsed'])h[k]=previous[k]
+    h.crew=h.landed=h.discFired=true
+    h.discCharge=0
+    h.fuel=previous.discFuel
+    h.alt=CLEAR
+    h.time=previous.homeTime
+    h.earthTime=previous.homeEarth
+    startHome(h)
+    if(previous.retry==='earthEntry'){
+      h.time=previous.entryHomeTime
+      h.earthTime=previous.entryHomeEarth
+      startEarth(h)
+    }
+  }else if(previous.retry==='plunge'){
+    for(const k of ['deckFuel','padError','touchdown','deckTime','deckEarth','nitroUsed'])h[k]=previous[k]
+    h.time=previous.discTime
+    h.earthTime=previous.discEarth
+    h.fuel=previous.discFuel
+    h.x=previous.discX
+    h.crew=h.landed=true
+    plunge(h)
+  }else if(previous.retry==='deck'){
     for(const k of ['deckFuel','padError','touchdown','offset','siteTime','deckTime','deckEarth'])h[k]=previous[k]
     h.time=h.deckTime
     h.earthTime=h.deckEarth
@@ -240,16 +284,136 @@ function escape(h,burn,dt){
   h.canCoast=coastInTime(h)
   h.reserve=h.canCoast?0:escapeBudget(h.alt,h.vy)
   if(h.alt<0){h.alt=0;return fail(h,h.fuel<=0?'Tank empty · Coast more on approach':'Fell back to Nix · Hold thrust and steer')}
-  if(h.alt>=CLEAR&&h.crew){
-    enter(h,'won')
-    h.progress=1
-    h.reserve=0
+  if(h.alt>=CLEAR&&h.crew)plunge(h)
+}
+
+// Above the ridge a tidal stream carries the crew into Vesper's disc.
+// The heat shield has a separate one-shot motor. Even a dry ballistic
+// clearance earns the same chance to escape, with no main-tank refill.
+function plunge(h){
+  enter(h,'plunge')
+  h.fuel=Math.max(0,h.fuel)
+  h.discTime=h.time;h.discEarth=h.earthTime;h.discFuel=h.fuel;h.discX=h.x
+  h.alt=CLEAR
+  h.vy=h.vx=h.depth=h.reserve=h.nitro=h.ignition=h.tide=0
+  h.lastPress=-Infinity
+  h.speed=.25/DISC_LIMIT
+  h.release=h.canCoast=false
+  track(h,h.x,.26)
+}
+
+function discFlight(h,burn,dt){
+  if(h.stage==='plunge'){
+    h.release=burn
+    const u=h.progress=clamp(h.stageTime/DISC_LIMIT)
+    h.depth=.965*plungeDistance(u)
+    h.speed=(.25+1.5*u)/DISC_LIMIT
+    if(h.stageTime+1e-9>=DISC_LIMIT){
+      h.capture='disc'
+      fail(h,'Captured by Vesper · Double-tap when Nitro arms')
+    }
+    return
   }
+  // Steer through the flow. Misalignment bleeds forward speed, but the
+  // emergency motor burns to completion once the pilot commits.
+  const u=h.progress
+  h.tide=.28*Math.cos(6*u)+.14*(1-u)
+  h.vx+=(1.28*h.steer+h.tide-h.vx)*dt*4.1
+  h.x=clamp(h.x+dt*h.vx,-1,1)
+  if(Math.abs(h.x)===1)h.vx=0
+  const drift=h.discX*(1-smooth(clamp(u*4)))
+  track(h,drift-.41*Math.sin(2*Math.PI*u),.26)
+  const miss=clamp((Math.abs(h.x-h.target)-h.tolerance)/.46)
+  h.speed+=dt*2.2*(.31*(1-.48*miss)/(1+.24*h.ignitionDepth)-h.speed)
+  h.progress=clamp(u+dt*h.speed)
+  h.discCharge=1-h.progress
+  h.depth=.965*plungeDistance(h.ignitionDepth)*(1-smooth(h.progress))
+  if(h.progress>=1)startHome(h)
+}
+
+// The interstellar capacitor recharges independently of both the spent
+// emergency jet and the sealed propellant for the Earth landing.
+function startHome(h){
+  enter(h,'homeDrive')
+  Object.assign(h,newDrive())
+  h.homebound=true
+  h.homeTime=h.time
+  h.homeEarth=h.earthTime
+  h.jumpAge=h.speed=h.tide=h.depth=h.vx=0
+  h.lastPress=-Infinity
+}
+
+export const EARTH_ENTRY=9, EARTH_GATE=68, EARTH_LIMIT=5, EARTH_PAD=4
+const ENTRY_SPEED=14, ENTRY_DROP=180000
+export const ORBIT_HEIGHT=EARTH_GATE+ENTRY_SPEED*EARTH_ENTRY+ENTRY_DROP
+const G=9.81, JET=23, DRAG=.013, FLOW_HOME=19
+function startEarth(h){
+  enter(h,'earthEntry')
+  h.entryHomeTime=h.time
+  h.entryHomeEarth=h.earthTime
+  h.jumpAge=9
+  h.homeFuel=100
+  h.offset=5.8
+  h.x=h.offset/12
+  h.drift=h.vx=h.stress=h.pulse=0
+  track(h,0,EARTH_PAD/12)
+  earthEntry(h,false)
+}
+function earthEntry(h,burn){
+  // A time-compressed atmospheric approach. Match altitude and velocity
+  // at the boundary with the uncompressed manual flight, including retries.
+  const seconds=Math.max(0,EARTH_ENTRY-h.stageTime)
+  const u=seconds/EARTH_ENTRY
+  h.alt=EARTH_GATE+ENTRY_SPEED*seconds+ENTRY_DROP*u**4
+  h.vy=-ENTRY_SPEED-4*ENTRY_DROP*u**3/EARTH_ENTRY
+  h.progress=1-u
+  h.release=burn
+  if(seconds<1e-8)enter(h,'earthLanding')
+}
+
+function earthLanding(h,burn,steer,dt){
+  if(!burn)h.release=false
+  h.steer=clamp(steer,-1,1)
+  h.drift+=(.72+.55*Math.sin(h.stageTime*1.8)+h.steer*8.4-1.34*h.drift)*dt
+  h.offset+=dt*h.drift
+  h.x=h.offset/12
+  h.vx=h.drift/12
+  track(h,0,EARTH_PAD/12)
+  if(burn&&!h.release&&!h.burn)h.pulse=.15
+  h.burn=burn&&!h.release
+  h.power=Math.min(Number(h.burn||h.pulse>0),h.homeFuel/(dt*FLOW_HOME))
+  h.pulse=Math.max(0,h.pulse-dt)
+  h.homeFuel=Math.max(0,h.homeFuel-dt*FLOW_HOME*h.power)
+  const a=JET*h.power-G-DRAG*h.vy*Math.abs(h.vy)
+  h.alt+=dt*(h.vy+.5*a*dt)
+  h.vy+=a*dt
+  h.progress=clamp(1-h.alt/EARTH_GATE)
+  if(Math.abs(h.offset)>15)return fail(h,'Lost the pad · Steer toward the beacon')
+  if(h.alt>100)return fail(h,'Climbed too high · Release the brake sooner')
+  if(h.alt>0)return
+  h.alt=0
+  if(!h.aligned)return fail(h,'Missed Pine Ridge · Center the diamond')
+  if(-h.vy>EARTH_LIMIT)return fail(h,h.homeFuel?'Hard landing · Brake earlier':'Tank empty · Save fuel for touchdown')
+  if(Math.abs(h.drift)>3)return fail(h,'Sideways skid · Ease off the steering')
+  h.homeError=Math.abs(h.offset)
+  h.homeTouchdown=Math.max(0,-h.vy)
+  h.homeLanded=true
+  h.vy=h.vx=h.drift=0
+  enter(h,'won')
+  h.progress=1
 }
 
 // The braking envelope is guidance only. No control is applied for the pilot.
 export function landingCue(h){
   const v=-h.vy
+  if(h.stage==='earthLanding'){
+    // Integrate v dv/dx for a full brake against quadratic drag. Give the
+    // pilot a short response allowance before the last safe ignition.
+    const brakeAt=Math.max(0,Math.log((JET-G+DRAG*v*v)/(JET-G+DRAG*3*3))/(2*DRAG))
+    const lead=h.offset+.68*h.drift
+    return {brakeAt,urgent:v>3.4&&h.alt<=brakeAt+.34*v+.18,
+      steer:Math.abs(lead)>1.15?-Math.sign(lead):0,limit:EARTH_LIMIT}
+  }
   const brakeAt=Math.max(0,(v*v-2.2**2)/(2*(LIFT-gravity(0))))
   const lag=v*.42+.55
   const lead=h.offset+.66*h.drift
@@ -257,7 +421,7 @@ export function landingCue(h){
     steer:Math.abs(lead)>1.25?-Math.sign(lead):0,limit:CONTACT}
 }
 
-export function stepHorizon(h,burn,steer,dt=1/120){
+export function stepHorizon(h,burn,steer,dt=1/120,skip=false){
   if(h.stage==='ready'){
     if(!burn)return
     enter(h,'approach')
@@ -265,9 +429,23 @@ export function stepHorizon(h,burn,steer,dt=1/120){
   h.stageTime+=dt
   if(h.stage==='won'||h.stage==='lost')return
   h.time+=dt
+  if(h.homebound){
+    h.earthTime+=dt
+    if(h.stage==='homeDrive')return spool(h,dt)
+    if(h.stage==='homeJump'){
+      if(passageTick(h,dt,skip))startEarth(h)
+      return
+    }
+    if(h.stage==='earthEntry')return earthEntry(h,burn)
+    return earthLanding(h,burn,steer,dt)
+  }
   h.stress=surge(h.time)
   h.earthTime+=dt*(1+.18*h.depth**2/(1.001-h.depth)**1.7)
   h.flash=Math.max(0,h.flash-1.6*dt)
+  if(h.stage==='plunge'||h.stage==='breakout'){
+    h.steer=h.stage==='breakout'?clamp(steer,-1,1):0
+    return discFlight(h,burn,dt)
+  }
   h.steer=h.stage==='approach'||h.stage==='landing'||h.stage==='escape'?clamp(steer,-1,1):0
   if(h.stage==='approach')approach(h,burn,dt)
   else if(h.stage==='entry')entry(h,burn)
@@ -283,6 +461,7 @@ export function stepHorizon(h,burn,steer,dt=1/120){
     if(!burn)h.armed=true
     if(h.armed&&burn){enter(h,'escape');escape(h,true,dt)}
   }else if(h.stage==='escape')escape(h,burn,dt)
+  if(h.stage==='plunge')return
   h.fuel=Math.max(0,h.fuel)
   if(!h.fuel||h.stage!=='escape')h.nitro=0
   // Touchdown or clearance on the last tick counts. The hatch interlock

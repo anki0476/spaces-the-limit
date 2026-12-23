@@ -2,7 +2,8 @@
 export const boardKey='spaces-the-limit.booth.standings.v1'
 export const targetKey='spaces-the-limit.booth.target.v1'
 export const missionNames=['','Altitude Run','Mars Delivery','ISS Rendezvous','Moon Landing','Event Horizon']
-export const keyFor=mission=>mission===1?boardKey:boardKey+'.time.'+mission+(mission===5?'.rescue':'')
+// Keep earlier one-way rescues and their benchmarks separate from round trips.
+export const keyFor=mission=>mission===1?boardKey:boardKey+'.time.'+mission+(mission===5?'.rescue.earth':'')
 export function clockTime(seconds){
   const cs=Math.round(seconds*100)
   const two=n=>String(n).padStart(2,'0')
@@ -124,11 +125,13 @@ export function createStandings({store=browserStorage(),today=localDay,readOnly=
       if(!s.separated||!s.recovered||!positive(s.time)||!Number.isFinite(s.split?.offset))return false
       if(mission===5){
         const h=s.horizon
-        if(h?.stage!=='won'||h.capture||!h.crew||!h.landed||h.progress!==1||
-          !positive(h.touchdown)||!positive(h.padError)||h.fuel>100)return false
-        row.fuel=h.fuel
-        row.error=precision(h.padError)
-        row.speed=precision(h.touchdown)
+        if(h?.stage!=='won'||h.discFired!==true||h.capture||!h.crew||!h.landed||h.progress!==1||
+          !positive(h.touchdown)||!positive(h.padError)||h.fuel>100||!h.homeLanded||h.alt!==0||
+          !positive(h.homeFuel)||h.homeFuel>100||!positive(h.homeTouchdown)||h.homeTouchdown>5||
+          !positive(h.homeError)||h.homeError>4)return false
+        row.fuel=h.homeFuel
+        row.error=precision(h.homeError)
+        row.speed=precision(h.homeTouchdown)
       }else if(!s.arrived||s.body!==['','','mars','iss','moon'][mission]||
         !Array.isArray(s.gates)||s.gates.length!==(mission===3?2:3)||!s.gates.every(fraction))return false
       const time=Math.round(s.time*100)/100

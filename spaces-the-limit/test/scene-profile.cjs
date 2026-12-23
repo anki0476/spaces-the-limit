@@ -57,7 +57,8 @@ async function run(browser,file){
     const held={}
     const shots=[['ascent',0],['ascent',2],['ascent',7],['separation',.8],['recovered',.1],
       ['handoff',1],['ready',0],['jump',.4],['jump',3],['approach',1],['entry',1],
-      ['landing',2],['boarding',1],['escape',3],['won',0]]
+      ['landing',2],['boarding',1],['escape',3],['plunge',1],['breakout',1],['homeDrive',1],
+      ['homeJump',4.5],['earthEntry',4],['earthLanding',1],['won',0]]
     sample('pad')
     // Give both builds the same setup interval for scheduled idle work.
     const before=engine.info.programs.length

@@ -28,7 +28,7 @@ function miss(h,why){
 // Read press edges directly so two short taps between rendered frames
 // cannot collapse into one. The shift is judged on the second press.
 export function drivePress(h,now){
-  if(h.arrived||h.stage!=='ready'||!['idle','purple'].includes(h.drivePhase))return
+  if((h.stage!=='homeDrive'&&(h.arrived||h.stage!=='ready'))||!['idle','purple'].includes(h.drivePhase))return
   if(!h.driveTapped||!isDoubleTap(h.driveTapTime,now)){
     h.driveTapTime=now
     h.driveTapped=true
@@ -61,9 +61,23 @@ export function spool(h,dt){
     h.driveMeter=1-t
     h.driveSpeed=h.driveShift+(1-h.driveShift)*t*(.7+.3*t)
     if(h.driveSpeed>=1){
-      h.stage='jump'
+      h.stage=h.stage==='homeDrive'?'homeJump':'jump'
       h.stageTime=0
       h.burn=true
     }
   }
+}
+
+// The two passages use the same six seconds on the race clock. Compress
+// only the middle of the nine-second camera path, inside the tunnel.
+export function passageTick(h,dt,skip){
+  h.transitElapsed=skip?6:Math.min(6,h.transitElapsed+dt)
+  h.stageTime=h.transitElapsed
+  const u=Math.max(0,Math.min(1,(h.stageTime-2.82)/1.28))
+  h.jumpAge=h.stageTime+3*u*u*(3-2*u)
+  h.burn=h.jumpAge<6.86
+  if(h.jumpAge<9-1e-6)return false
+  h.jumpAge=9
+  h.burn=false
+  return true
 }

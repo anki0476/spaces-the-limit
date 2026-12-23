@@ -10,6 +10,9 @@ Open [the standalone game](index.html) in a WebGL 2 browser. For the local links
 - [Practice from Earth orbit](http://127.0.0.1:8176/?mission=5&practice) starts at the jump drive.
 - [Practice at Vesper](http://127.0.0.1:8176/?mission=5&practice&flyby) starts before the debris fields.
 - [Practice the landing](http://127.0.0.1:8176/?mission=5&practice&landing) starts on the way down with 78% fuel and includes the pickup and escape.
+- [Practice the disc escape](http://127.0.0.1:8176/?mission=5&practice&disc) starts with Mira aboard as Vesper catches the lander.
+- [Practice the return jump](http://127.0.0.1:8176/?mission=5&practice&home) starts after the disc escape.
+- [Practice the Earth landing](http://127.0.0.1:8176/?mission=5&practice&earth) starts in orbit above Pine Ridge.
 
 ## Fly Altitude Run
 
@@ -21,11 +24,13 @@ Hold Space to climb, release to coast and tap to brake. A/D controls sideways dr
 2. **Cross the debris fields.** You have **35 seconds from arrival to touch down safely**. Use A/D, the arrow keys or the touch arrows to keep the white diamond inside the brackets at each of three crossings. A miss costs 6% fuel and speed. Hold Space for speed, then coast through the final approach to save fuel. Release before final descent.
 3. **Land beside the shelter.** At 72 m, take control. Vesper pulls right with changing strength. Use short bursts of left thrust to counter it. Hold Space at **Brake now**, release at the cue and pulse again as needed. Touch down within 4.4 m of center at 4 m/s or less vertically and 2.7 m/s or less sideways.
 4. **Pick up Mira.** The jets lock while she crosses the pad and climbs aboard. This sequence counts toward your race time but uses neither deadline. Vesper tears two covers and a telemetry fin from the lander. These losses are cosmetic. Release Space before the next burn. There is no refueling on Nix.
-5. **Escape together.** You have **20 seconds from hatch closure to clear 500 m**. Lift off immediately and allow about 15 seconds for the climb. Hold Space and follow the moving brackets. Poor alignment wastes thrust. The orange marker estimates the fuel for a fast, aligned climb. Once **Coast available** appears, momentum can carry the crew through the escape corridor before time runs out. Keep thrusting for a faster time.
+5. **Clear Nix.** You have **20 seconds from hatch closure to clear 500 m**. Hold Space and follow the moving brackets. Poor alignment wastes thrust. The orange marker estimates the fuel for an aligned climb. Once **Coast available** appears, momentum can carry you past the ridge. For a faster climb, double-tap thrust once and hold the second press. This optional boost uses 1.8 times the normal thrust and fuel flow for up to two seconds.
+6. **Escape the disc.** Vesper catches the lander above the ridge. Release thrust. At three seconds you'll hear two rising notes and see **Double-tap now**. You have **four seconds** to press Space or tap the thrust button twice within 350 ms. Both presses must come after the cue. Vesper pulls harder the longer you wait. This emergency charge works even with the main tank empty.
+7. **Steer through the plasma.** The purple jet fires until the charge is spent. Use A/D, arrow keys or touch to keep the diamond between the brackets. Staying aligned shortens the escape.
+8. **Jump home.** Double-tap for purple Nitro, then double-tap again in the red band. The jump drive has its own charge. The portal opens at full speed and the lander emerges above Earth with Mira aboard.
+9. **Land at Pine Ridge.** Release Space during reentry. At 68 m, the landing jets unlock with a separate fuel reserve. Steer left to bring the diamond inside the brackets. Brake with Space when prompted, release as you slow down and tap as needed. Touch down within 4 m of the pad center, at 5 m/s or slower with no more than 3 m/s of sideways drift.
 
-**Nitro Boost** is optional once Mira boards. Release thrust to arm the jets, then double-tap Space or the thrust button within 350 ms, at liftoff or during the escape. The purple plume lasts two seconds at 1.8 times normal thrust and fuel flow, or until the tank runs dry. Keep holding the second press for normal thrust afterwards. You get one boost per escape attempt.
-
-If the first timer expires, Mira is swept away. If the second expires, Vesper captures the lander with both crew aboard. The timer turns amber at ten seconds and red at five. A checkpoint retry restores the time left at that checkpoint.
+Miss the landing deadline and Mira is swept away. Miss the climb deadline and Vesper captures both crew members. Miss the emergency burn and **Retry disc** takes you straight back to the plunge. A failed Earth landing lets you retry from Earth orbit with Mira aboard. The checkpoint restores the original fuel and countdown while the race clock keeps counting.
 
 Near Vesper, pulses of gravity pull the lander sideways, fracture Nix and shake the camera. Turn off cinematic cameras or use your device's reduced motion setting for a steady view. Mission Control calls break up under interference. Read the captions for any missed instructions.
 
@@ -33,7 +38,9 @@ Near Vesper, pulses of gravity pull the lander sideways, fracture Nix and shake 
 
 Select **Other missions → Event Horizon** in the [booth](http://127.0.0.1:8176/?booth) to race for the daily podium. A [spectator window](http://127.0.0.1:8176/?spectator) in the same browser profile follows along. Only a full rescue scores. The lowest T+ time wins. Ties share a rank to the hundredth.
 
-The race clock includes booster recovery, nitro attempts, all six seconds of transit even if skipped, boarding and retries. A retry restores the fuel from the checkpoint. If reserves were too low, the retry starts earlier. **R** restarts the selected flight. **P** pauses. Practice flights never set records.
+The race clock includes booster recovery, Nitro attempts, six seconds per portal crossing even if skipped, boarding, the disc escape, Earth reentry and retries. A retry restores the fuel from the checkpoint. If reserves were too low, the retry starts earlier. **R** restarts the selected flight. **P** pauses. Practice flights never set records.
+
+Times from earlier versions that ended at 500 m or at the disc stay separate from the round trip. The spectator screen shows the record flight's disc escape and Earth touchdown. In the full replay, the slow-motion shortcut follows the landing for the current leg.
 
 ## Simulation and testing
 

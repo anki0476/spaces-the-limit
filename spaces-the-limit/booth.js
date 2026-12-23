@@ -179,7 +179,7 @@ export function createBooth(ship,renderer){
       'Recover the booster and land on Mars. Fastest time wins.',
       'Recover the booster and dock at the ISS. Fastest time wins.',
       'Recover the booster and land on the Moon. Fastest time wins.',
-      'Rescue Mira on Nix and escape Vesper. Fastest rescue wins.'
+      'Rescue Mira and fly home to Pine Ridge. Fastest round trip wins.'
     ][n]
     $('dailyRecord').hidden=n!==1
     $('missionGoal').hidden=n===1

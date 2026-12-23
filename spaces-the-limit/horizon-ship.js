@@ -48,9 +48,10 @@ function jumpPlume(body){
   jet.renderOrder=5
   jet.material.forceSinglePass=true
   body.add(jet)
-  return (time,red,gain,speed)=>{
+  return (time,red,gain,speed,detached)=>{
     jet.visible=gain>.001
     if(!jet.visible)return
+    jet.position.y=detached?.23:-.758
     uniforms.time.value=time
     uniforms.red.value=red
     uniforms.gain.value=gain
@@ -136,8 +137,8 @@ function rescueLander(frame){
     service.position.set(4*detach*detach,-detach*5,-detach*13)
     service.rotation.z=detach*.6
     main(detach>0?0:power*(1-gain),t)
-    nitro(age,red,gain,speed)
-    retro(detach===1?power*Math.min(1,.085+alt*.33):0,t,boost)
+    nitro(age,red,gain,speed,detach===1)
+    retro(detach===1?power*(1-gain)*Math.min(1,.085+alt*.33):0,t,boost)
     wake.visible=detach===0
     wake.material.color.set(gain>0?(red?0xff2613:0xa937ff):0x51eaff)
     wake.scale.setScalar(.56+power*(1.16+.12*Math.cos(59*t))+gain*(1.2+speed))
@@ -234,6 +235,59 @@ function debris(frame){
   }
 }
 
+// Near-field filaments rise out of the sheet during the burn. Pass some
+// in front of the camera and others behind the vehicle so the hull and
+// landing legs can cut real gaps in the light. One draw for the whole crest.
+function discSpray(frame){
+  const geometry=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1,32,1))
+  const streams=[]
+  for(let i=0;i<96;i++)streams.push(i*.618034%1,i*2.39996,(i*37%97)/97,(i*23%91)/91)
+  geometry.setAttribute('stream',new T.InstancedBufferAttribute(new Float32Array(streams),4))
+  geometry.instanceCount=streams.length/4
+  const uniforms={travel:{value:0},weight:{value:0},level:{value:0}}
+  const spray=new T.Mesh(geometry,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute vec4 stream;
+      uniform float travel,weight,level;
+      varying vec2 across;
+      varying float strength;
+      void main(){
+        float t=fract(stream.x+travel*(.44+.74*stream.z));
+        float d=.48+stream.w*1.34;
+        float x=1.62-3.24*t+position.x*(.3+.92*stream.z);
+        float y=level+.10*cos(stream.y)+.022*sin(x*7.+travel*5.+stream.y);
+        y+=.055*x*x+.017*sin(12.*x+stream.y);
+        float wide=step(.85,stream.z);
+        float thickness=mix(.003+.008*stream.w,.071,wide);
+        vec3 p=vec3(x,y+position.y*thickness,-1.)*d;
+        across=uv;
+        strength=weight*(1.-.78*wide)*(.32+.68*stream.w);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 across;
+      varying float strength;
+      void main(){
+        float u=abs(across.y*2.-1.);
+        float k=(1.-smoothstep(.0,1.,u))*sin(3.14159*across.x);
+        gl_FragColor=vec4(1.,.4+.39*k,.13+.28*k,k*strength);
+      }`
+  }))
+  spray.name='Vesper · plasma crest'
+  spray.frustumCulled=false
+  frame.add(spray)
+  return (disc,distance,motion)=>{
+    spray.visible=disc?.crest>0
+    if(!spray.visible)return
+    spray.rotation.z=disc.roll
+    spray.scale.setScalar(distance)
+    uniforms.level.value=-.26+.17*disc.crest
+    uniforms.travel.value=disc.out*(motion?8:3)
+    uniforms.weight.value=disc.crest*(motion?.84:.4)
+  }
+}
+
 export function makeHorizonShip(scene,camera){
   const frame=group(scene)
   frame.name='Vesper rescue camera'
@@ -241,6 +295,7 @@ export function makeHorizonShip(scene,camera){
   const point=new T.Vector3(),orientation=new T.Quaternion(),bankTilt=new T.Euler()
   const {body,animate}=rescueLander(frame)
   const field=debris(frame)
+  const spray=discSpray(frame)
   const breakup=makeBreakup(frame,body,site)
   const closeup=new T.Vector3()
   const key=new T.DirectionalLight(0xffebcf,3.75)
@@ -251,7 +306,7 @@ export function makeHorizonShip(scene,camera){
   pulse.position.set(0,-1.34,.12)
   scene.add(key,fill,rim)
   let drift=0,bank=0,age=0,previous
-  return (h,dt,exit,motion=true)=>{
+  return (h,dt,exit,motion=true,disc=null)=>{
     const reach=11.25*Math.max(1,.936/camera.aspect)
     camera.fov=48
     camera.position.set(0,reach*.324,reach)
@@ -265,34 +320,48 @@ export function makeHorizonShip(scene,camera){
     const height=distance*halfAngle*2,width=height*camera.aspect
     const st=h.stageTime
     const won=h.stage==='won',lost=h.stage==='lost'
-    const jump=h.stage==='jump',j=h.jumpAge
-    const t=h.time+j+(won||lost?st:0)
+    const back=h.homebound,jump=h.stage==='jump'||h.stage==='homeJump',j=h.jumpAge
+    const t=h.time+(back?9:j)+(won||lost?st:0)
+    // On the Earth side the very same hull is placed in the launch-site
+    // coordinate system. No service module or lost panels reappear.
+    if(back&&h.homeFuel!=null){
+      spray(null)
+      body.visible=true
+      pulse.position.y=.15
+      pulse.color.set(0x69cfff)
+      pulse.intensity=h.power*1.75
+      animate(t,0,1,h.power,h.steer,1,h.alt*.25,false,t,false,0,0)
+      return {body}
+    }
     const rush=ease(j,2.7,3.65)*(1-ease(j,6.87,7.67))
     const phase=lost?h.source:h.stage
     const progress=lost?h.lossProgress:h.progress
-    const escaping=phase==='escape'||won
-    const entry=phase==='entry'?progress:phase==='approach'||phase==='ready'||jump?0:1
+    const escaping=phase==='escape'||won||!!disc||back
+    const entry=back?1:phase==='entry'?progress:phase==='approach'||phase==='ready'||jump?0:1
     const local=ease(entry,.1,1)*(1-ease(h.alt,18,120)*Number(escaping))
     const fall=lost&&!h.capture&&phase==='escape'?ease(st,0,3.12):0,hero=won?ease(st,0,3.36):0
     const turn=escaping?ease(h.alt,18,120):0
     const sweep=Math.sin(turn*pi)
     const open=ease(t,.18,2.56)
-    const speed=h.arrived?0:(h.driveSpeed||0)
+    const speed=h.arrived&&!back?0:(h.driveSpeed||0)
     const red=h.drivePhase==='red'
-    const gain=h.arrived?0:red?1-ease(j,2.88,3.42):
+    const gain=h.arrived&&!back?0:red?1-ease(j,2.88,3.42):
       h.drivePhase==='purple'?ease(h.driveAge,0,.16):h.drivePhase==='miss'?1-ease(h.driveAge,0,.18):0
     const power=phase==='landing'?h.power:!h.arrived&&!jump?gain:h.burn?1:0
     if(previous!==h){drift=0;bank=0;age=0;previous=h}
     age+=dt
     bank=T.MathUtils.damp(bank,h.steer||0,7,dt)
-    const acceleration=motion?speed*(1-ease(j,.5,1.7)):0
+    const acceleration=!motion?0:disc?disc.near*(.18+.36*disc.fire):speed*(1-ease(j,.5,1.7))
     drift+=dt*(.43+power*.8+h.depth*1.05+3.8*acceleration)*Math.cos(turn*pi)
-    field(h,t,distance,width,height,drift,open*(1-fall)*ease(j,7.53,9)*(1-local),turn,acceleration)
+    const visible=1-(disc?.sink||0)
+    field(h,t,distance,width,height,drift,open*(1-fall)*(back?1-ease(j,2,3):ease(j,7.53,9))*(1-local)*visible,turn,acceleration*visible)
+    spray(disc,distance,motion)
 
     // Anchor the engine centre exactly to the controls. The camera stays
     // fixed during the gravity turn, so the nose swings towards the viewer.
     const spiral=Math.sin(fall*pi)
-    const x=.25*h.x*(1-hero)*(1-fall)+.094*spiral*Math.sin(fall*tau)
+    const swingHome=back?ease(h.time-h.homeTime,0,1.85):0
+    const x=.25*h.x*(1-hero)*(1-fall)*(1-swingHome)+.094*spiral*Math.sin(fall*tau)
     const y=lerp(camera.aspect<.86?-.11:-.16,.027,hero)*(1-fall)
       +.10*fall+.065*spiral*Math.cos(fall*tau)
     body.position.set(width*x,height*y,-distance)
@@ -311,7 +380,8 @@ export function makeHorizonShip(scene,camera){
     const roll=-bank*.31-.121*strain+.048*Math.sin(t*1.8)+sweep*.67+fall*tau+hero*.29
     const yaw=turn*pi-.42*bank*(1-2*turn)-Math.atan(width*x/distance)
     const pitch=-pi/2+.137+open*(.22+.046*Math.cos(t*1.4))-power*.056+turn*.45
-    body.rotation.set(pitch-hero*.12+spiral*3,yaw+hero*(.69+.35*Math.sin(st*.8)),roll,'ZYX')
+    body.rotation.set(pitch-hero*.12+spiral*3-.39*swingHome,yaw+hero*(.69+.35*Math.sin(st*.8))-pi*swingHome,
+      roll+.32*Math.sin(pi*swingHome),'ZYX')
     if(jump){
       // Sweep across the wing on departure. Pull into the probe's wake
       // at ignition, then catch it again as it emerges at the far end.
@@ -338,12 +408,13 @@ export function makeHorizonShip(scene,camera){
     body.rotation.y-=lean*depart
     body.rotation.z+=.13*pull
     body.position.x+=width*.064*pull
-    body.position.y+=height*(.048*pull+.15*depart*ease(age,0,.85))
+    body.position.y+=height*(.048*pull+.15*depart*(back?0:ease(age,0,.85)))
     body.position.z-=distance*.104*pull
     // Move continuously from a distant globe to its north-pole landing site.
     // The site and the vehicle use the same camera frame at every altitude.
     const ground=site.base
-    ground.visible=j>6.78
+    const departure=disc?ease(disc.age,0,1.62):0
+    ground.visible=!back&&j>6.78&&departure<1
     site.beacon.intensity=0
     const detach=ease(entry,.065,.39)
     let focus=distance
@@ -371,6 +442,9 @@ export function makeHorizonShip(scene,camera){
       const opening=2*halfAngle*depth
       ground.position.set(lerp((exit.x-.5)*camera.aspect*opening,offsetX,exit.near),
         lerp((.5-exit.y)*opening,depth*padY,exit.near),-depth)
+      ground.position.x-=departure*opening*camera.aspect*.75
+      ground.position.y+=departure*.29*opening
+      ground.scale.multiplyScalar(1-departure)
       if(shot)ground.position.lerp(closeup.set(portrait?-4.49:-4.82,-1.09,-Math.max(7.48,4.55/camera.aspect)),shot)
       ground.rotation.set(lerp(lerp(.13,.286,follow)-zoom*.133,.095,shot),
         (-zoom*.29-.24*orbit-.18*(1-exit.near))*(1-shot),0,'XYZ')
@@ -390,7 +464,25 @@ export function makeHorizonShip(scene,camera){
         focus=z
       }
     }
-    animate(t,open*(1-detach),turn,power,h.steer*(1-turn*2),detach,h.alt*.23,h.nitro>0,age,red,gain,speed)
+    if(disc){
+      const {near,whip,fire,roll,sink,age:elapsed}=disc
+      // Swing past the hull as gravity wins. The near leg of the arc
+      // ends on a side view so the hot nozzle stays in the shot.
+      const drift=motion?Math.sin(elapsed*2.8)*.16:0
+      const z=1-.38*whip-.12*near+.22*fire+sink**3*3
+      const sweep=whip*Math.min(1,camera.aspect)
+      body.position.x+=width*(.13*sweep-.22*sink)
+      body.position.y+=height*(.088*near+.066*sweep+.23*sink+.028*disc.crest)
+      body.position.multiplyScalar(z)
+      focus*=z
+      body.rotation.x+=near*(-.48+.14*fire)+whip*.41
+      body.rotation.y+=near*(1.12+drift)-.39*whip
+      body.rotation.z+=near*(roll+drift+.28*fire)+whip*1.34+sink*3.4
+      body.scale.multiplyScalar(1-sink)
+      body.visible=sink<1
+    }
+    const boost=h.nitro>0||h.stage==='breakout'
+    animate(t,open*(1-detach),turn,power*(1+.42*(disc?.fire||0)),h.steer*(1-turn*2),detach,h.alt*.23,boost,age,red,gain,speed)
 
     // The disc lights the day side, while the engine plume reflects back
     // from the foil and the near edges of the solar wings.
@@ -401,8 +493,8 @@ export function makeHorizonShip(scene,camera){
     rim.intensity=1.55+open*(2.63+5.9*h.depth)
     rim.color.set(!h.arrived&&j<6.65?0x75ceff:0xffad53)
     if(jump)rim.intensity+=6.1*rush+12*ease(j,6.75,6.96)*(1-ease(j,6.96,7.59))
-    pulse.color.set(gain>0?(red?0xff1406:0xae38ff):h.nitro>0?0xb44aff:h.flash>0?0xff4116:0x58caff)
-    pulse.intensity=fall>=1?0:h.nitro>0?3.2:1.42*(h.flash||0)+power*.18+gain*(3.4+speed*2.3)
+    pulse.color.set(gain>0?(red?0xff1406:0xae38ff):boost?0xb44aff:h.flash>0?0xff4116:0x58caff)
+    pulse.intensity=fall>=1?0:boost?3.2:1.42*(h.flash||0)+power*.18+gain*(3.4+speed*2.3)
     if(detach>0){
       pulse.position.y=.15
       key.position.set(-6,12,10)
@@ -411,6 +503,17 @@ export function makeHorizonShip(scene,camera){
       rim.intensity=3.5
       fill.intensity=1.3
     }else pulse.position.y=-1.34
+    if(disc){
+      const {near,fire,age:elapsed}=disc
+      key.intensity*=1-.91*near
+      fill.intensity*=1-.85*near
+      rim.position.set(10,-5*near+6*(1-near),-9)
+      rim.intensity+=near*(7+6*disc.crest+1.3*Math.sin(elapsed*9)+.8*Math.cos(elapsed*19))
+      pulse.intensity+=fire*4.3
+      key.intensity*=visible
+      fill.intensity*=visible
+      rim.intensity*=visible
+    }
     if(h.capture==='mira'){
       body.visible=st<.65
       body.position.x-=ease(st,0,.65)*width
